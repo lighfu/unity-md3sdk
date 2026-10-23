@@ -8,8 +8,25 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Spacer : VisualElement
     {
-        public new class UxmlFactory : UxmlFactory<MD3Spacer, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Spacer, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Spacer>
+        {
+            readonly UxmlFloatAttributeDescription _size = new UxmlFloatAttributeDescription { name = "size", defaultValue = 0f };
+
+            public override MD3Spacer CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => MD3Uxml.TryGetAttribute(bag, cc, "size", out _) ? new MD3Spacer(_size.GetValueFromBag(bag, cc)) : new MD3Spacer();
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Spacer)ve;
+                bool fixedSize = MD3Uxml.TryGetAttribute(bag, cc, "size", out _);
+                el.style.flexGrow = fixedSize ? 0f : 1f;
+                el.style.flexShrink = fixedSize ? 0f : 1f;
+                el.style.width = fixedSize ? new StyleLength(_size.GetValueFromBag(bag, cc)) : new StyleLength(StyleKeyword.Null);
+                el.style.height = fixedSize ? new StyleLength(_size.GetValueFromBag(bag, cc)) : new StyleLength(StyleKeyword.Null);
+                base.Init(ve, bag, cc);
+            }
+        }
 
         /// <summary>
         /// Flexible spacer (flexGrow = 1). Expands to fill remaining space.

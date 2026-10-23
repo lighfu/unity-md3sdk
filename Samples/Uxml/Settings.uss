@@ -1,0 +1,20 @@
+.md3-uxml-sample {
+    flex-grow: 1;
+}
+
+.md3-uxml-sample .page {
+    flex-grow: 0;
+}
+
+.md3-uxml-sample .setting-row {
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+
+.md3-uxml-sample .md3-card {
+    border-radius: 16px;
+}
+
+.md3-uxml-sample .md3-text__label {
+    white-space: normal;
+}

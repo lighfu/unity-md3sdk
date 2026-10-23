@@ -22,8 +22,26 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Image : VisualElement
     {
-        public new class UxmlFactory : UxmlFactory<MD3Image, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Image, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Image>
+        {
+            readonly UxmlStringAttributeDescription _texture = new UxmlStringAttributeDescription { name = "texture", defaultValue = null };
+            readonly UxmlStringAttributeDescription _sprite = new UxmlStringAttributeDescription { name = "sprite", defaultValue = null };
+            readonly UxmlEnumAttributeDescription<MD3ImageFit> _fit = new UxmlEnumAttributeDescription<MD3ImageFit> { name = "fit", defaultValue = MD3ImageFit.Cover };
+
+            public override MD3Image CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Image(MD3Uxml.LoadAsset<Texture2D>(_texture.GetValueFromBag(bag, cc)), fit: _fit.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Image)ve;
+                el.Texture = MD3Uxml.LoadAsset<Texture2D>(_texture.GetValueFromBag(bag, cc));
+                var sprite = MD3Uxml.LoadAsset<Sprite>(_sprite.GetValueFromBag(bag, cc));
+                if (sprite != null) el.SetSprite(sprite);
+                el.Fit = _fit.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+            }
+        }
 
         readonly VisualElement _imageElement;
         Texture2D _texture;

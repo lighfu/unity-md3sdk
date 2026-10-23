@@ -10,8 +10,34 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3ImageCard : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3ImageCard, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3ImageCard, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3ImageCard>
+        {
+            readonly UxmlStringAttributeDescription _title = new UxmlStringAttributeDescription { name = "title", defaultValue = "Card" };
+            readonly UxmlStringAttributeDescription _description = new UxmlStringAttributeDescription { name = "description", defaultValue = null };
+            readonly UxmlStringAttributeDescription _texture = new UxmlStringAttributeDescription { name = "texture", defaultValue = null };
+            readonly UxmlFloatAttributeDescription _imageHeight = new UxmlFloatAttributeDescription { name = "image-height", defaultValue = 140f };
+
+            public override MD3ImageCard CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var title = _title.GetValueFromBag(bag, cc);
+                var description = _description.GetValueFromBag(bag, cc);
+                var texture = _texture.GetValueFromBag(bag, cc);
+                var imageHeight = _imageHeight.GetValueFromBag(bag, cc);
+                var element = new MD3ImageCard(title, description, MD3Uxml.LoadAsset<Texture2D>(texture), imageHeight);
+                return element;
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3ImageCard)ve;
+                element.Title = _title.GetValueFromBag(bag, cc);
+                element.Description = _description.GetValueFromBag(bag, cc);
+                element.Texture = MD3Uxml.LoadAsset<Texture2D>(_texture.GetValueFromBag(bag, cc));
+                element._image.style.height = _imageHeight.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action clicked;
 
@@ -45,6 +71,8 @@ namespace AjisaiFlow.MD3SDK.Editor
         }
 
         /// <summary>Content area below the image — add custom elements here.</summary>
+        public override VisualElement contentContainer => _body ?? this;
+
         public VisualElement Content => _body;
 
         public MD3ImageCard() : this("Card") { }
@@ -61,7 +89,7 @@ namespace AjisaiFlow.MD3SDK.Editor
             _image = new MD3Image(texture, height: imageHeight, fit: MD3ImageFit.Cover);
             _image.style.width = new Length(100, LengthUnit.Percent);
             _image.pickingMode = PickingMode.Ignore;
-            Add(_image);
+            hierarchy.Add(_image);
 
             // Body
             _body = new VisualElement();
@@ -69,7 +97,7 @@ namespace AjisaiFlow.MD3SDK.Editor
             _body.style.paddingBottom = MD3Spacing.M;
             _body.style.paddingLeft = MD3Spacing.L;
             _body.style.paddingRight = MD3Spacing.L;
-            Add(_body);
+            hierarchy.Add(_body);
 
             _title = new Label(title);
             _title.style.fontSize = 16;

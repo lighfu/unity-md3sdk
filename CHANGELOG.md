@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- すべての公開 UI コンポーネントで UXML の属性と初期値を設定できるようにした。
+- タブ・ナビゲーション・ステッパー・分割ペイン・テーブルとポップアップの内容を、UXML の子要素で定義できるようにした。
+- UXML 用の `MD3ThemeScope`、共通レイアウト属性、UI Builder での属性再適用とリセットに対応した。
+- UXML/USS の設定画面サンプル、全属性のガイド、および実際の UXML インポート・複製を検証するテストを追加した。
 - `MD3Theme.Clone()` で共有テーマを変更せずに独立したパレットを作成できるようにした。
 - 子ツリーとコンポーネント単位のテーマ適用、および `MD3Theme.ClearFrom()` による親テーマへの復帰に対応した。
 - `MD3Theme.ApplyTo(root, customStyleSheets)` で SDK の標準 USS と追加 USS をまとめて適用できるようにした。

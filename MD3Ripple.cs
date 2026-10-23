@@ -11,11 +11,39 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Ripple : VisualElement
     {
+        public new class UxmlFactory : MD3UxmlFactory<MD3Ripple, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Ripple>
+        {
+            readonly UxmlFloatAttributeDescription _x = new UxmlFloatAttributeDescription { name = "local-x", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _y = new UxmlFloatAttributeDescription { name = "local-y", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _radius = new UxmlFloatAttributeDescription { name = "max-radius", defaultValue = 48f };
+            readonly UxmlColorAttributeDescription _color = new UxmlColorAttributeDescription { name = "color", defaultValue = Color.white };
+
+            public override MD3Ripple CreateElement(IUxmlAttributes bag, CreationContext context)
+                => new MD3Ripple(new Vector2(_x.GetValueFromBag(bag, context), _y.GetValueFromBag(bag, context)),
+                    _radius.GetValueFromBag(bag, context), _color.GetValueFromBag(bag, context));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext context)
+            {
+                var ripple = (MD3Ripple)element;
+                ripple._localPos = new Vector2(_x.GetValueFromBag(bag, context), _y.GetValueFromBag(bag, context));
+                ripple._maxRadius = Mathf.Max(0f, _radius.GetValueFromBag(bag, context));
+                ripple.style.backgroundColor = _color.GetValueFromBag(bag, context);
+                base.Init(element, bag, context);
+            }
+        }
+
         const float Duration = 400f; // ms
         const float FadeStart = 200f; // ms — start fading after this
+        Vector2 _localPos;
+        float _maxRadius;
+
+        public MD3Ripple() : this(Vector2.zero, 48f, Color.white) { }
 
         public MD3Ripple(Vector2 localPos, float maxRadius, Color rippleColor)
         {
+            _localPos = localPos;
+            _maxRadius = Mathf.Max(0f, maxRadius);
             AddToClassList("md3-ripple");
 
             style.width = 0;
@@ -35,11 +63,11 @@ namespace AjisaiFlow.MD3SDK.Editor
                 float t = Mathf.Clamp01(elapsed / Duration);
                 // Ease out quad
                 float eased = 1f - (1f - t) * (1f - t);
-                float size = maxRadius * 2f * eased;
+                float size = _maxRadius * 2f * eased;
                 style.width = size;
                 style.height = size;
-                style.left = localPos.x - size * 0.5f;
-                style.top = localPos.y - size * 0.5f;
+                style.left = _localPos.x - size * 0.5f;
+                style.top = _localPos.y - size * 0.5f;
                 style.borderTopLeftRadius = size * 0.5f;
                 style.borderTopRightRadius = size * 0.5f;
                 style.borderBottomLeftRadius = size * 0.5f;

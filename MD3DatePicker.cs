@@ -10,8 +10,26 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3DatePicker : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3DatePicker, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3DatePicker, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3DatePicker>
+        {
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "Date" };
+            readonly UxmlStringAttributeDescription _value = new UxmlStringAttributeDescription { name = "value", defaultValue = "" };
+
+            public override MD3DatePicker CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3DatePicker(_label.GetValueFromBag(bag, cc), ParseDate(_value.GetValueFromBag(bag, cc)));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3DatePicker)element;
+                el.LabelText = _label.GetValueFromBag(bag, cc);
+                var date = ParseDate(_value.GetValueFromBag(bag, cc)) ?? DateTime.Today;
+                el._value = date.Date;
+                el._viewMonth = new DateTime(date.Year, date.Month, 1);
+                el._valueLabel.text = date.ToString("yyyy/MM/dd", CultureInfo.InvariantCulture);
+            }
+        }
 
         public event Action<DateTime> changed;
 
@@ -371,6 +389,12 @@ namespace AjisaiFlow.MD3SDK.Editor
         }
 
         // ── Theme ──
+
+        static DateTime? ParseDate(string text)
+        {
+            return DateTime.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date) ? (DateTime?)date : null;
+        }
 
         public void RefreshTheme()
         {

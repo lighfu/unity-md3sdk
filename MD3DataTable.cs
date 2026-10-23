@@ -13,8 +13,21 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3DataTable : MD3Table
     {
-        public new class UxmlFactory : UxmlFactory<MD3DataTable, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3DataTable, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3DataTable>
+        {
+            readonly UxmlEnumAttributeDescription<MD3SelectionMode> _selectionMode = new UxmlEnumAttributeDescription<MD3SelectionMode> { name = "selection-mode", defaultValue = MD3SelectionMode.None };
+            public override MD3DataTable CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = new MD3DataTable();
+                return element;
+            }
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                ((MD3DataTable)ve).SelectionMode = _selectionMode.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action<int, bool> sortChanged;
         public event Action<List<int>> selectionChanged;
@@ -40,11 +53,27 @@ namespace AjisaiFlow.MD3SDK.Editor
             AddToClassList("md3-data-table");
         }
 
+        protected override void ResetDeclaredData()
+        {
+            _sortable.Clear();
+            _sortIcons.Clear();
+            _sortColumn = -1;
+            _sortAscending = true;
+            ClearRows();
+            base.ResetDeclaredData();
+        }
+
+        protected override void AddDeclaredColumn(MD3TableColumn column)
+            => AddColumn(column.Title, column.Width, column.Align, column.Sortable);
+
+        protected override void AddDeclaredRow(MD3TableRow row)
+            => AddRow(MD3Uxml.ParseList(row.Cells));
+
         public MD3DataTable AddColumn(string name, float width = 0f, TextAnchor align = TextAnchor.MiddleLeft,
             bool sortable = false)
         {
-            base.AddColumn(name, width, align);
             _sortable.Add(sortable);
+            base.AddColumn(name, width, align);
             return this;
         }
 

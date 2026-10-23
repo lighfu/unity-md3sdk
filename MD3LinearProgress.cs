@@ -18,11 +18,37 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3LinearProgress : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3LinearProgress, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3LinearProgress, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3LinearProgress>
+        {
+            readonly UxmlFloatAttributeDescription _value = new UxmlFloatAttributeDescription { name = "value", defaultValue = 0f };
+            readonly UxmlBoolAttributeDescription _indeterminate = new UxmlBoolAttributeDescription { name = "indeterminate", defaultValue = false };
+            readonly UxmlEnumAttributeDescription<MD3LinearProgressStyle> _progress_style = new UxmlEnumAttributeDescription<MD3LinearProgressStyle> { name = "progress-style", defaultValue = MD3LinearProgressStyle.Standard };
+            readonly UxmlFloatAttributeDescription _stroke_width = new UxmlFloatAttributeDescription { name = "stroke-width", defaultValue = 0f };
+
+            public override MD3LinearProgress CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3LinearProgress(_value.GetValueFromBag(bag, cc), _indeterminate.GetValueFromBag(bag, cc), _progress_style.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3LinearProgress)ve;
+                if (el.panel != null) el.StopIndeterminateAnim();
+                el._progressStyle = _progress_style.GetValueFromBag(bag, cc);
+                el._fill.style.display = el._progressStyle == MD3LinearProgressStyle.Standard ? DisplayStyle.Flex : DisplayStyle.None;
+                el._indeterminate = _indeterminate.GetValueFromBag(bag, cc);
+                el._lerpSchedule?.Pause();
+                el._lerpSchedule = null;
+                el._lerpRunning = false;
+                el._displayValue = Mathf.Clamp01(_value.GetValueFromBag(bag, cc));
+                el.Value = el._displayValue;
+                el.StrokeWidth = _stroke_width.GetValueFromBag(bag, cc);
+                if (el.panel != null && (el._indeterminate || el._progressStyle != MD3LinearProgressStyle.Standard)) el.StartIndeterminateAnim();
+                base.Init(ve, bag, cc);
+            }
+        }
 
         readonly VisualElement _fill;
-        readonly MD3LinearProgressStyle _progressStyle;
+        MD3LinearProgressStyle _progressStyle;
         MD3Theme _theme;
         float _customStrokeWidth;
         bool _indeterminate;

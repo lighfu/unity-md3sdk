@@ -8,14 +8,36 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3Card : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Card, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Card, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Card>
+        {
+            readonly UxmlStringAttributeDescription _title = new UxmlStringAttributeDescription { name = "title", defaultValue = "Card" };
+            readonly UxmlStringAttributeDescription _body = new UxmlStringAttributeDescription { name = "body", defaultValue = "" };
+            readonly UxmlEnumAttributeDescription<MD3CardStyle> _cardStyle = new UxmlEnumAttributeDescription<MD3CardStyle> { name = "card-style", defaultValue = MD3CardStyle.Elevated };
+
+            public override MD3Card CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var title = _title.GetValueFromBag(bag, cc);
+                var body = _body.GetValueFromBag(bag, cc);
+                var cardStyle = _cardStyle.GetValueFromBag(bag, cc);
+                return new MD3Card(title, body, cardStyle);
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3Card)ve;
+                element.Title = _title.GetValueFromBag(bag, cc);
+                element.Body = _body.GetValueFromBag(bag, cc);
+                element.SetCardStyle(_cardStyle.GetValueFromBag(bag, cc));
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action clicked;
 
         readonly Label _titleLabel;
         readonly Label _bodyLabel;
-        readonly MD3CardStyle _style;
+        MD3CardStyle _style;
         MD3Theme _theme;
         bool _hovered;
         bool _pressed;
@@ -74,6 +96,20 @@ namespace AjisaiFlow.MD3SDK.Editor
             RegisterCallback<MouseDownEvent>(OnMouseDown);
             RegisterCallback<MouseUpEvent>(OnMouseUp);
             RegisterCallback<ClickEvent>(OnClick);
+        }
+
+        void SetCardStyle(MD3CardStyle value)
+        {
+            if (_style == value) return;
+            _style = value;
+            EnableInClassList("md3-card--elevated", value == MD3CardStyle.Elevated);
+            EnableInClassList("md3-card--filled", value == MD3CardStyle.Filled);
+            EnableInClassList("md3-card--outlined", value == MD3CardStyle.Outlined);
+            style.borderTopWidth = StyleKeyword.Null;
+            style.borderBottomWidth = StyleKeyword.Null;
+            style.borderLeftWidth = StyleKeyword.Null;
+            style.borderRightWidth = StyleKeyword.Null;
+            ApplyColors();
         }
 
         public void RefreshTheme()

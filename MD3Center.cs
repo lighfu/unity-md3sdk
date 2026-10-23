@@ -7,8 +7,14 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Center : VisualElement
     {
-        public new class UxmlFactory : UxmlFactory<MD3Center, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Center, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Center>
+        {
+
+
+            public override MD3Center CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Center();
+        }
 
         public MD3Center()
         {

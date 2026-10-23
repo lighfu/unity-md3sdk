@@ -5,8 +5,21 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Divider : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Divider, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Divider, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Divider>
+        {
+            readonly UxmlFloatAttributeDescription _inset = new UxmlFloatAttributeDescription { name = "inset", defaultValue = 0f };
+
+            public override MD3Divider CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Divider(_inset.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Divider)ve;
+                el.style.marginLeft = _inset.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+            }
+        }
 
         MD3Theme _theme;
 

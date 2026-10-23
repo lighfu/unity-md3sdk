@@ -70,6 +70,30 @@ public class MyWindow : EditorWindow
 }
 ```
 
+## UXML でレイアウトを記述する
+
+すべての公開 UI コンポーネントを UXML と UI Builder で使用できます。
+配置・初期値は `.uxml`、見た目は `.uss`、イベントや動的データは C# で定義します。
+
+```xml
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:md3="AjisaiFlow.MD3SDK.Editor">
+    <md3:MD3ThemeScope mode="Auto">
+        <md3:MD3Column gap="12" padding="16">
+            <md3:MD3Text text="設定" text-style="TitleMedium" />
+            <md3:MD3TextField name="user-name" label="名前" value="Ajisai" />
+            <md3:MD3Button name="save" text="保存" button-style="Filled" icon="Save" />
+        </md3:MD3Column>
+    </md3:MD3ThemeScope>
+</ui:UXML>
+```
+
+`MD3ThemeScope` は SDK のスタイルとテーマを自動適用します。
+UXML は `VisualTreeAsset.CloneTree()` で読み込み、`Q<MD3Button>("save")` で取得した部品にイベントを登録できます。
+
+`Window > 紫陽花広場 > Unity Material Design 3 SDK > UXML Sample` から、
+[Settings.uxml](Samples/Uxml/Settings.uxml) と [Settings.uss](Samples/Uxml/Settings.uss) で構成した画面を開けます。
+全属性・子要素・テーブル・ポップアップの使い方は [UXML ガイド](docs/UXML.md) を参照してください。
+
 ## コンポーネント一覧
 
 ### Actions

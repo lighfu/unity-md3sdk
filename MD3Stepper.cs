@@ -6,17 +6,32 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Stepper : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Stepper, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Stepper, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Stepper>
+        {
+            readonly UxmlStringAttributeDescription _labels = new UxmlStringAttributeDescription { name = "labels", defaultValue = "Step 1|Step 2|Step 3" };
+            readonly UxmlIntAttributeDescription _current = new UxmlIntAttributeDescription { name = "current-step", defaultValue = 0 };
+
+            public override MD3Stepper CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Stepper(MD3Uxml.ParseList(_labels.GetValueFromBag(bag, cc)), _current.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Stepper)element;
+                el.SetUxmlLabels(MD3Uxml.ParseList(_labels.GetValueFromBag(bag, cc)), _current.GetValueFromBag(bag, cc));
+                el.EnableUxmlChildren();
+            }
+        }
 
         public event Action<int> stepChanged;
 
-        readonly string[] _stepLabels;
-        readonly VisualElement[] _stepNodes;
-        readonly VisualElement[] _circles;
-        readonly Label[] _numberLabels;
-        readonly Label[] _textLabels;
-        readonly VisualElement[] _connectors;
+        string[] _stepLabels;
+        VisualElement[] _stepNodes;
+        VisualElement[] _circles;
+        Label[] _numberLabels;
+        Label[] _textLabels;
+        VisualElement[] _connectors;
         MD3Theme _theme;
 
         public int CurrentStep
@@ -44,6 +59,21 @@ namespace AjisaiFlow.MD3SDK.Editor
 
             AddToClassList("md3-stepper");
 
+            BuildUxmlItems(stepLabels);
+
+            RegisterCallback<AttachToPanelEvent>(OnAttach);
+        }
+
+        string[] _uxmlFallbackLabels;
+        bool _uxmlChildrenEnabled;
+        bool _uxmlHasAuthoredChildren;
+        MD3Step[] _uxmlAuthoredItems = Array.Empty<MD3Step>();
+
+        void BuildUxmlItems(string[] stepLabels, MD3Step[] authored = null)
+        {
+            if (_stepNodes != null) foreach (var item in _stepNodes) item.RemoveFromHierarchy();
+            if (_connectors != null) foreach (var item in _connectors) item.RemoveFromHierarchy();
+            _stepLabels = stepLabels;
             _stepNodes = new VisualElement[stepLabels.Length];
             _circles = new VisualElement[stepLabels.Length];
             _numberLabels = new Label[stepLabels.Length];
@@ -53,7 +83,8 @@ namespace AjisaiFlow.MD3SDK.Editor
             for (int i = 0; i < stepLabels.Length; i++)
             {
                 // Step node (column: circle + label)
-                var node = new VisualElement();
+                var node = authored != null ? authored[i] : new VisualElement();
+                node.Clear();
                 node.AddToClassList("md3-stepper__step");
                 _stepNodes[i] = node;
 
@@ -90,8 +121,46 @@ namespace AjisaiFlow.MD3SDK.Editor
                     Add(connector);
                 }
             }
+        }
 
-            RegisterCallback<AttachToPanelEvent>(OnAttach);
+        void SetUxmlLabels(string[] labels, int selected)
+        {
+            _uxmlFallbackLabels = labels;
+            _currentStep = selected;
+            if (!_uxmlHasAuthoredChildren)
+            {
+                bool same = _stepLabels.Length == labels.Length;
+                for (int i = 0; same && i < labels.Length; i++) same = _stepLabels[i] == labels[i];
+                if (!same) BuildUxmlItems(labels);
+            }
+            ApplyColors();
+        }
+
+        void EnableUxmlChildren()
+        {
+            if (_uxmlChildrenEnabled) return;
+            _uxmlChildrenEnabled = true;
+            RegisterCallback<AttachToPanelEvent>(_ => AdoptUxmlChildren());
+            RegisterCallback<GeometryChangedEvent>(_ => AdoptUxmlChildren());
+            schedule.Execute(AdoptUxmlChildren);
+        }
+
+        internal void AdoptUxmlChildren()
+        {
+            var children = new System.Collections.Generic.List<MD3Step>();
+            foreach (var child in Children())
+                if (child is MD3Step item) children.Add(item);
+            if (!_uxmlHasAuthoredChildren && children.Count == 0) return;
+            bool same = children.Count == _uxmlAuthoredItems.Length;
+            for (int i = 0; same && i < children.Count; i++)
+                same = children[i] == _uxmlAuthoredItems[i] && children[i].Text == _stepLabels[i];
+            if (same) return;
+            _uxmlHasAuthoredChildren = true;
+            _uxmlAuthoredItems = children.ToArray();
+            var labels = new string[children.Count];
+            for (int i = 0; i < children.Count; i++) labels[i] = children[i].Text;
+            BuildUxmlItems(labels, _uxmlAuthoredItems);
+            ApplyColors();
         }
 
         public void RefreshTheme()
@@ -165,4 +234,31 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         MD3Theme ResolveTheme() => MD3Theme.Resolve(this);
     }
+    /// <summary>A declarative entry in a MD3Stepper.</summary>
+    public class MD3Step : VisualElement
+    {
+        public new class UxmlFactory : MD3UxmlFactory<MD3Step, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Step>
+        {
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "" };
+            public override MD3Step CreateElement(IUxmlAttributes bag, CreationContext cc) => new MD3Step();
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                ((MD3Step)element).Text = _label.GetValueFromBag(bag, cc);
+            }
+        }
+
+        string _text = "";
+        public string Text
+        {
+            get => _text;
+            set
+            {
+                _text = value ?? "";
+                if (parent is MD3Stepper group) group.AdoptUxmlChildren();
+            }
+        }
+    }
+
 }

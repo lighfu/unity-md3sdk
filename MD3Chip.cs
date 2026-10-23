@@ -6,16 +6,33 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Chip : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Chip, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Chip, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Chip>
+        {
+            readonly UxmlStringAttributeDescription _text = new UxmlStringAttributeDescription { name = "text", defaultValue = "Chip" };
+            readonly UxmlBoolAttributeDescription _selected = new UxmlBoolAttributeDescription { name = "selected", defaultValue = false };
+            readonly UxmlBoolAttributeDescription _closeable = new UxmlBoolAttributeDescription { name = "closeable", defaultValue = false };
+
+            public override MD3Chip CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Chip(_text.GetValueFromBag(bag, cc), _selected.GetValueFromBag(bag, cc), _closeable.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Chip)element;
+                el.Text = _text.GetValueFromBag(bag, cc);
+                el.SetUxmlCloseable(_closeable.GetValueFromBag(bag, cc));
+                el.Selected = _selected.GetValueFromBag(bag, cc);
+            }
+        }
 
         public event Action<bool> toggled;
         public event Action clicked;
         public event Action closed;
 
         readonly Label _label;
-        readonly Label _closeBtn;
-        readonly bool _closeable;
+        Label _closeBtn;
+        bool _closeable;
         MD3Theme _theme;
         bool _hovered;
         bool _pressed;
@@ -69,6 +86,25 @@ namespace AjisaiFlow.MD3SDK.Editor
             RegisterCallback<MouseDownEvent>(e => { _pressed = true; ApplyColors(); MD3Ripple.Spawn(this, e, GetFgColor()); });
             RegisterCallback<MouseUpEvent>(_ => { _pressed = false; ApplyColors(); });
             RegisterCallback<ClickEvent>(OnClick);
+        }
+
+        void SetUxmlCloseable(bool closeable)
+        {
+            _closeable = closeable;
+            if (_closeBtn == null && closeable)
+            {
+                _closeBtn = new Label(MD3Icon.Close);
+                _closeBtn.AddToClassList("md3-chip__close");
+                MD3Icon.Apply(_closeBtn, 14f);
+                _closeBtn.RegisterCallback<ClickEvent>(evt =>
+                {
+                    evt.StopPropagation();
+                    closed?.Invoke();
+                });
+                Add(_closeBtn);
+            }
+            if (_closeBtn != null)
+                _closeBtn.style.display = closeable ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public void RefreshTheme()

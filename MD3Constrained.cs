@@ -8,8 +8,14 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Constrained : VisualElement
     {
-        public new class UxmlFactory : UxmlFactory<MD3Constrained, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Constrained, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Constrained>
+        {
+
+
+            public override MD3Constrained CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Constrained();
+        }
 
         public MD3Constrained() : this(640f) { }
 

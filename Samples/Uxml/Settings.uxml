@@ -1,0 +1,45 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:md3="AjisaiFlow.MD3SDK.Editor">
+    <Style src="Settings.uss" />
+    <md3:MD3ThemeScope name="theme" mode="Auto" class="md3-uxml-sample" grow="1">
+        <md3:MD3ScrollColumn gap="24" content-padding="24" grow="1">
+            <md3:MD3Constrained max-width="720" class="page">
+                <md3:MD3Column gap="24">
+                    <md3:MD3Column gap="8">
+                        <md3:MD3Text text="UXML Settings" text-style="HeadlineLarge" />
+                        <md3:MD3Text text="この画面の配置と初期値は Settings.uxml、見た目は Settings.uss で定義しています。" text-style="Body" />
+                    </md3:MD3Column>
+                    <md3:MD3Card title="プロフィール" card-style="Outlined" body="UXMLから入力欄や選択肢を設定できます。">
+                        <md3:MD3Column gap="16" margin-top="16">
+                            <md3:MD3TextField name="display-name" label="表示名" value="Ajisai" placeholder="表示名を入力" leading-icon="Person" />
+                            <md3:MD3Dropdown name="language" label="言語" options="日本語|English|한국어" selected-index="0" />
+                            <md3:MD3Row gap="12" class="setting-row">
+                                <md3:MD3Column gap="4" grow="1">
+                                    <md3:MD3Text text="通知を有効にする" text-style="TitleSmall" />
+                                    <md3:MD3Text text="設定は C# から取得・更新できます。" text-style="BodySmall" />
+                                </md3:MD3Column>
+                                <md3:MD3Switch name="notifications" value="true" />
+                            </md3:MD3Row>
+                        </md3:MD3Column>
+                    </md3:MD3Card>
+                    <md3:MD3Foldout label="詳細設定" expanded="true">
+                        <md3:MD3Column gap="16" padding="16">
+                            <md3:MD3SegmentedButton name="quality" selected-index="1">
+                                <md3:MD3Segment label="低" />
+                                <md3:MD3Segment label="中" />
+                                <md3:MD3Segment label="高" />
+                            </md3:MD3SegmentedButton>
+                            <md3:MD3Slider name="volume" value="60" min="0" max="100" step="5" />
+                            <md3:MD3Checkbox name="updates" label="更新情報を受け取る" value="true" />
+                        </md3:MD3Column>
+                    </md3:MD3Foldout>
+                    <md3:MD3Divider />
+                    <md3:MD3Row gap="8" justify-content="FlexEnd" wrap="true">
+                        <md3:MD3Text name="status" text="変更を保存できます。" text-style="BodySmall" grow="1" />
+                        <md3:MD3Button name="reset" text="リセット" button-style="Outlined" />
+                        <md3:MD3Button name="save" text="保存" icon="Save" button-style="Filled" />
+                    </md3:MD3Row>
+                </md3:MD3Column>
+            </md3:MD3Constrained>
+        </md3:MD3ScrollColumn>
+    </md3:MD3ThemeScope>
+</ui:UXML>

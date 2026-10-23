@@ -6,8 +6,23 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3DialogRadio : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3DialogRadio, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3DialogRadio, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3DialogRadio>
+        {
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "Option" };
+            readonly UxmlBoolAttributeDescription _selected = new UxmlBoolAttributeDescription { name = "selected", defaultValue = false };
+
+            public override MD3DialogRadio CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3DialogRadio(_label.GetValueFromBag(bag, cc), _selected.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3DialogRadio)element;
+                el._label.text = _label.GetValueFromBag(bag, cc);
+                el.Selected = _selected.GetValueFromBag(bag, cc);
+            }
+        }
 
         public event Action<bool> changed;
 

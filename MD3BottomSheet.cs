@@ -6,21 +6,46 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3BottomSheet : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3BottomSheet, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3BottomSheet, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3BottomSheet>
+        {
+            readonly UxmlStringAttributeDescription _title = new UxmlStringAttributeDescription { name = "title", defaultValue = "Bottom Sheet" };
+            readonly UxmlBoolAttributeDescription _modal = new UxmlBoolAttributeDescription { name = "modal", defaultValue = true };
+            readonly UxmlBoolAttributeDescription _open = new UxmlBoolAttributeDescription { name = "open", defaultValue = false };
+
+            public override MD3BottomSheet CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var title = _title.GetValueFromBag(bag, cc);
+                var modal = _modal.GetValueFromBag(bag, cc);
+                var open = _open.GetValueFromBag(bag, cc);
+                var element = new MD3BottomSheet(title, modal);
+                return element;
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3BottomSheet)ve;
+                element.SetTitle(_title.GetValueFromBag(bag, cc));
+                element._modal = _modal.GetValueFromBag(bag, cc);
+                element.style.display = _open.GetValueFromBag(bag, cc) ? DisplayStyle.Flex : DisplayStyle.None;
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action dismissed;
 
         readonly VisualElement _scrim;
         readonly VisualElement _sheet;
         readonly VisualElement _dragHandle;
-        readonly Label _titleLabel;
+        Label _titleLabel;
         readonly ScrollView _contentScroll;
-        readonly bool _modal;
+        bool _modal;
         MD3Theme _theme;
         MD3AnimationHandle _scrimAnim;
         MD3AnimationHandle _sheetAnim;
         VisualElement _shadowAmbient, _shadowKey;
+
+        public override VisualElement contentContainer => _contentScroll == null ? this : _contentScroll.contentContainer;
 
         public VisualElement Content => _contentScroll.contentContainer;
 
@@ -40,15 +65,11 @@ namespace AjisaiFlow.MD3SDK.Editor
             // Scrim
             _scrim = new VisualElement();
             _scrim.AddToClassList("md3-bottom-sheet__scrim");
-            if (_modal)
+            _scrim.RegisterCallback<ClickEvent>(e =>
             {
-                _scrim.RegisterCallback<ClickEvent>(e =>
-                {
-                    if (e.target == _scrim)
-                        Dismiss();
-                });
-            }
-            Add(_scrim);
+                if (_modal && e.target == _scrim) Dismiss();
+            });
+            hierarchy.Add(_scrim);
 
             // Sheet
             _sheet = new VisualElement();
@@ -73,7 +94,7 @@ namespace AjisaiFlow.MD3SDK.Editor
             _contentScroll.AddToClassList("md3-bottom-sheet__content");
             _sheet.Add(_contentScroll);
 
-            Add(_sheet);
+            hierarchy.Add(_sheet);
             (_shadowAmbient, _shadowKey) = MD3Elevation.AddSiblingShadow(this, _sheet, 28f, 3);
 
             RegisterCallback<AttachToPanelEvent>(OnAttach);
@@ -81,6 +102,7 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         public void Show(VisualElement parent)
         {
+            style.display = DisplayStyle.Flex;
             parent.Add(this);
 
             // Animate scrim
@@ -138,6 +160,20 @@ namespace AjisaiFlow.MD3SDK.Editor
                 RemoveFromHierarchy();
                 dismissed?.Invoke();
             });
+        }
+
+        void SetTitle(string title)
+        {
+            if (_titleLabel == null && title != null)
+            {
+                _titleLabel = new Label();
+                _titleLabel.AddToClassList("md3-bottom-sheet__title");
+                _titleLabel.pickingMode = PickingMode.Ignore;
+                _sheet.Insert(0, _titleLabel);
+            }
+            if (_titleLabel == null) return;
+            _titleLabel.text = title;
+            _titleLabel.style.display = title == null ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         public void RefreshTheme()

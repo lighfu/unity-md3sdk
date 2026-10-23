@@ -9,15 +9,41 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3Fab : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Fab, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Fab, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Fab>
+        {
+            readonly UxmlStringAttributeDescription _icon = new UxmlStringAttributeDescription { name = "icon", defaultValue = MD3Icon.Add };
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = null };
+            readonly UxmlEnumAttributeDescription<MD3FabSize> _size = new UxmlEnumAttributeDescription<MD3FabSize> { name = "size", defaultValue = MD3FabSize.Standard };
+            readonly UxmlBoolAttributeDescription _floating = new UxmlBoolAttributeDescription { name = "floating", defaultValue = false };
+            readonly UxmlFloatAttributeDescription _bottom = new UxmlFloatAttributeDescription { name = "bottom", defaultValue = 16f };
+            readonly UxmlFloatAttributeDescription _right = new UxmlFloatAttributeDescription { name = "right", defaultValue = 16f };
+
+            public override MD3Fab CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Fab(MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc)), _label.GetValueFromBag(bag, cc), _size.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Fab)element;
+                el.ConfigureUxml(MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc)), _label.GetValueFromBag(bag, cc), _size.GetValueFromBag(bag, cc));
+                if (_floating.GetValueFromBag(bag, cc)) el.MakeFloating(_bottom.GetValueFromBag(bag, cc), _right.GetValueFromBag(bag, cc));
+                else if (el.ClassListContains("md3-fab--floating"))
+                {
+                    el.RemoveFromClassList("md3-fab--floating");
+                    el.style.position = StyleKeyword.Null;
+                    el.style.bottom = StyleKeyword.Null;
+                    el.style.right = StyleKeyword.Null;
+                }
+            }
+        }
 
         public event Action clicked;
 
         readonly Label _icon;
-        readonly Label _label;
-        readonly MD3FabSize _size;
-        readonly string _originalIcon;
+        Label _label;
+        MD3FabSize _size;
+        string _originalIcon;
         MD3Theme _theme;
         bool _hovered;
         bool _pressed;
@@ -75,6 +101,29 @@ namespace AjisaiFlow.MD3SDK.Editor
         public void SetSpeedDial(params (string icon, string label, Action action)[] items)
         {
             _speedDialItems = new List<(string, string, Action)>(items);
+        }
+
+        void ConfigureUxml(string icon, string label, MD3FabSize size)
+        {
+            _originalIcon = icon;
+            _icon.text = icon;
+            MD3Icon.CheckIcon(_icon);
+            _size = size;
+            EnableInClassList("md3-fab--small", size == MD3FabSize.Small);
+            EnableInClassList("md3-fab--large", size == MD3FabSize.Large);
+            if (_label == null && label != null)
+            {
+                _label = new Label();
+                _label.AddToClassList("md3-fab__label");
+                _label.pickingMode = PickingMode.Ignore;
+                Add(_label);
+            }
+            if (_label != null)
+            {
+                _label.text = label;
+                _label.style.display = label == null ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            ApplyColors();
         }
 
         public void RefreshTheme()

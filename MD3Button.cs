@@ -9,13 +9,39 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3Button : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Button, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Button, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Button>
+        {
+            readonly UxmlStringAttributeDescription _text = new UxmlStringAttributeDescription { name = "text", defaultValue = "Button" };
+            readonly UxmlEnumAttributeDescription<MD3ButtonStyle> _variant = new UxmlEnumAttributeDescription<MD3ButtonStyle> { name = "button-style", defaultValue = MD3ButtonStyle.Filled };
+            readonly UxmlStringAttributeDescription _icon = new UxmlStringAttributeDescription { name = "icon", defaultValue = null };
+            readonly UxmlEnumAttributeDescription<MD3ButtonSize> _size = new UxmlEnumAttributeDescription<MD3ButtonSize> { name = "size", defaultValue = MD3ButtonSize.Medium };
+            readonly UxmlBoolAttributeDescription _disabled = new UxmlBoolAttributeDescription { name = "is-disabled", defaultValue = false };
+            readonly UxmlBoolAttributeDescription _loading = new UxmlBoolAttributeDescription { name = "is-loading", defaultValue = false };
+
+            public override MD3Button CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Button(_text.GetValueFromBag(bag, cc), _variant.GetValueFromBag(bag, cc), MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc)), _size.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Button)element;
+                el._style = _variant.GetValueFromBag(bag, cc);
+                el.EnableInClassList("md3-button--outlined", el._style == MD3ButtonStyle.Outlined);
+                el.EnableInClassList("md3-button--text", el._style == MD3ButtonStyle.Text);
+                el.EnableInClassList("md3-button--small", _size.GetValueFromBag(bag, cc) == MD3ButtonSize.Small);
+                el.EnableInClassList("md3-button--large", _size.GetValueFromBag(bag, cc) == MD3ButtonSize.Large);
+                el.Text = _text.GetValueFromBag(bag, cc);
+                el.Icon = MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc));
+                el.IsLoading = _loading.GetValueFromBag(bag, cc);
+                el.IsDisabled = _disabled.GetValueFromBag(bag, cc);
+            }
+        }
 
         public event Action clicked;
 
         readonly Label _label;
-        readonly MD3ButtonStyle _style;
+        MD3ButtonStyle _style;
         readonly VisualElement _contentWrap;
         Label _icon;
         MD3Spinner _spinner;

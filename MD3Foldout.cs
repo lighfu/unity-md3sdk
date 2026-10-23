@@ -6,8 +6,29 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Foldout : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Foldout, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Foldout, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Foldout>
+        {
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "Foldout" };
+            readonly UxmlBoolAttributeDescription _expanded = new UxmlBoolAttributeDescription { name = "expanded", defaultValue = false };
+
+            public override MD3Foldout CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var label = _label.GetValueFromBag(bag, cc);
+                var expanded = _expanded.GetValueFromBag(bag, cc);
+                var element = new MD3Foldout(label, expanded);
+                return element;
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3Foldout)ve;
+                element.Label = _label.GetValueFromBag(bag, cc);
+                element._expanded = _expanded.GetValueFromBag(bag, cc);
+                element.UpdateVisual(false);
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action<bool> changed;
 
@@ -36,6 +57,8 @@ namespace AjisaiFlow.MD3SDK.Editor
         }
         bool _expanded;
 
+        public override VisualElement contentContainer => _content ?? this;
+
         public VisualElement Content => _content;
 
         public string Label
@@ -53,7 +76,7 @@ namespace AjisaiFlow.MD3SDK.Editor
 
             _header = new VisualElement();
             _header.AddToClassList("md3-foldout__header");
-            Add(_header);
+            hierarchy.Add(_header);
 
             _chevron = new Label(MD3Icon.ExpandMore);
             _chevron.AddToClassList("md3-foldout__chevron");
@@ -68,7 +91,7 @@ namespace AjisaiFlow.MD3SDK.Editor
 
             _divider = new VisualElement();
             _divider.AddToClassList("md3-foldout__divider");
-            Add(_divider);
+            hierarchy.Add(_divider);
 
             _contentWrapper = new VisualElement();
             _contentWrapper.AddToClassList("md3-foldout__content-wrapper");
@@ -76,7 +99,7 @@ namespace AjisaiFlow.MD3SDK.Editor
             _content = new VisualElement();
             _content.AddToClassList("md3-foldout__content");
             _contentWrapper.Add(_content);
-            Add(_contentWrapper);
+            hierarchy.Add(_contentWrapper);
 
             _header.RegisterCallback<MouseEnterEvent>(_ => { _hovered = true; ApplyColors(); });
             _header.RegisterCallback<MouseLeaveEvent>(_ => { _hovered = false; ApplyColors(); });

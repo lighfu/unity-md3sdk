@@ -6,8 +6,21 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3SplitButton : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3SplitButton, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3SplitButton, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3SplitButton>
+        {
+            readonly UxmlStringAttributeDescription _text = new UxmlStringAttributeDescription { name = "text", defaultValue = "Action" };
+
+            public override MD3SplitButton CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3SplitButton(_text.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3SplitButton)element;
+                el.Text = _text.GetValueFromBag(bag, cc);
+            }
+        }
 
         public event Action clicked;
         public event Action dropdownClicked;

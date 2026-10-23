@@ -14,8 +14,52 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3TextField : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3TextField, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3TextField, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3TextField>
+        {
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "Label" };
+            readonly UxmlEnumAttributeDescription<MD3TextFieldStyle> _variant = new UxmlEnumAttributeDescription<MD3TextFieldStyle> { name = "text-field-style", defaultValue = MD3TextFieldStyle.Outlined };
+            readonly UxmlStringAttributeDescription _leading = new UxmlStringAttributeDescription { name = "leading-icon", defaultValue = null };
+            readonly UxmlStringAttributeDescription _trailing = new UxmlStringAttributeDescription { name = "trailing-icon", defaultValue = null };
+            readonly UxmlStringAttributeDescription _helper = new UxmlStringAttributeDescription { name = "helper-text", defaultValue = null };
+            readonly UxmlIntAttributeDescription _maxLength = new UxmlIntAttributeDescription { name = "max-length", defaultValue = 0 };
+            readonly UxmlBoolAttributeDescription _multiline = new UxmlBoolAttributeDescription { name = "multiline", defaultValue = false };
+            readonly UxmlStringAttributeDescription _placeholder = new UxmlStringAttributeDescription { name = "placeholder", defaultValue = null };
+            readonly UxmlStringAttributeDescription _value = new UxmlStringAttributeDescription { name = "value", defaultValue = "" };
+            readonly UxmlBoolAttributeDescription _error = new UxmlBoolAttributeDescription { name = "has-error", defaultValue = false };
+            readonly UxmlStringAttributeDescription _errorText = new UxmlStringAttributeDescription { name = "error-text", defaultValue = null };
+            readonly UxmlFloatAttributeDescription _borderWidth = new UxmlFloatAttributeDescription { name = "border-width", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _borderRadius = new UxmlFloatAttributeDescription { name = "border-radius", defaultValue = 0f };
+            readonly UxmlColorAttributeDescription _borderColor = new UxmlColorAttributeDescription { name = "border-color", defaultValue = Color.white };
+            readonly UxmlColorAttributeDescription _backgroundColor = new UxmlColorAttributeDescription { name = "background-color", defaultValue = Color.white };
+            readonly UxmlColorAttributeDescription _focusColor = new UxmlColorAttributeDescription { name = "focus-border-color", defaultValue = Color.white };
+
+            public override MD3TextField CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3TextField(_label.GetValueFromBag(bag, cc), _variant.GetValueFromBag(bag, cc), MD3Uxml.ResolveIcon(_leading.GetValueFromBag(bag, cc)), MD3Uxml.ResolveIcon(_trailing.GetValueFromBag(bag, cc)), _helper.GetValueFromBag(bag, cc), _maxLength.GetValueFromBag(bag, cc), _multiline.GetValueFromBag(bag, cc), _placeholder.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3TextField)element;
+                el.ConfigureUxml(_variant.GetValueFromBag(bag, cc), _helper.GetValueFromBag(bag, cc), _maxLength.GetValueFromBag(bag, cc), _multiline.GetValueFromBag(bag, cc));
+                el.LabelText = _label.GetValueFromBag(bag, cc);
+                el.LeadingIcon = MD3Uxml.ResolveIcon(_leading.GetValueFromBag(bag, cc));
+                el.TrailingIcon = MD3Uxml.ResolveIcon(_trailing.GetValueFromBag(bag, cc));
+                el.Placeholder = _placeholder.GetValueFromBag(bag, cc);
+                el._input.SetValueWithoutNotify(_value.GetValueFromBag(bag, cc));
+                el._errorText = _errorText.GetValueFromBag(bag, cc);
+                el._hasError = _error.GetValueFromBag(bag, cc);
+                el.BorderWidth = MD3Uxml.TryGetAttribute(bag, cc, "border-width", out _) ? (float?)_borderWidth.GetValueFromBag(bag, cc) : null;
+                el.BorderRadius = MD3Uxml.TryGetAttribute(bag, cc, "border-radius", out _) ? (float?)_borderRadius.GetValueFromBag(bag, cc) : null;
+                el.CustomBorderColor = MD3Uxml.TryGetAttribute(bag, cc, "border-color", out _) ? (Color?)_borderColor.GetValueFromBag(bag, cc) : null;
+                el.CustomBackgroundColor = MD3Uxml.TryGetAttribute(bag, cc, "background-color", out _) ? (Color?)_backgroundColor.GetValueFromBag(bag, cc) : null;
+                el.CustomFocusBorderColor = MD3Uxml.TryGetAttribute(bag, cc, "focus-border-color", out _) ? (Color?)_focusColor.GetValueFromBag(bag, cc) : null;
+                el.UpdateLabelFloat();
+                el.UpdateCounter();
+                el.UpdatePlaceholder();
+                el.UpdateHelperText();
+            }
+        }
 
         public event Action<string> changed;
         public event Action trailingIconClicked;
@@ -23,8 +67,8 @@ namespace AjisaiFlow.MD3SDK.Editor
         readonly VisualElement _container;
         readonly Label _floatingLabel;
         readonly TextField _input;
-        readonly MD3TextFieldStyle _style;
-        readonly VisualElement _indicator; // filled style bottom indicator
+        MD3TextFieldStyle _style;
+        VisualElement _indicator; // filled style bottom indicator
         Label _leadingIcon;
         Label _trailingIcon;
         Label _helperLabel;
@@ -413,6 +457,52 @@ namespace AjisaiFlow.MD3SDK.Editor
             int len = _input.value?.Length ?? 0;
             _counterLabel.text = $"{len}/{_maxLength}";
             ApplyColors();
+        }
+
+        void ConfigureUxml(MD3TextFieldStyle variant, string helper, int maxLength, bool multiline)
+        {
+            bool wasPlain = _style == MD3TextFieldStyle.Plain;
+            _style = variant;
+            _helperText = helper;
+            _maxLength = Mathf.Max(0, maxLength);
+            _input.multiline = multiline;
+            EnableInClassList("md3-textfield--multiline", multiline);
+            _container.EnableInClassList("md3-textfield__container--plain", variant == MD3TextFieldStyle.Plain);
+            _container.EnableInClassList("md3-textfield__container--outlined", variant == MD3TextFieldStyle.Outlined);
+            _container.EnableInClassList("md3-textfield__container--filled", variant == MD3TextFieldStyle.Filled);
+            _floatingLabel.style.display = variant == MD3TextFieldStyle.Plain ? DisplayStyle.None : DisplayStyle.Flex;
+            if (variant == MD3TextFieldStyle.Plain)
+            {
+                _container.style.borderTopWidth = 0;
+                _container.style.borderBottomWidth = 0;
+                _container.style.borderLeftWidth = 0;
+                _container.style.borderRightWidth = 0;
+                _container.style.backgroundColor = Color.clear;
+            }
+            else if (wasPlain)
+            {
+                _container.style.borderTopWidth = StyleKeyword.Null;
+                _container.style.borderBottomWidth = StyleKeyword.Null;
+                _container.style.borderLeftWidth = StyleKeyword.Null;
+                _container.style.borderRightWidth = StyleKeyword.Null;
+                _container.style.backgroundColor = StyleKeyword.Null;
+            }
+            if (_indicator == null && variant == MD3TextFieldStyle.Filled)
+            {
+                _indicator = new VisualElement();
+                _indicator.style.position = Position.Absolute;
+                _indicator.style.bottom = 0;
+                _indicator.style.left = 0;
+                _indicator.style.right = 0;
+                _indicator.style.height = 1;
+                _container.Add(_indicator);
+            }
+            if (_indicator != null)
+                _indicator.style.display = variant == MD3TextFieldStyle.Filled ? DisplayStyle.Flex : DisplayStyle.None;
+            if (helper != null) EnsureHelperLabel();
+            if (_maxLength > 0) EnsureCounterLabel();
+            if (_counterLabel != null)
+                _counterLabel.style.display = _maxLength > 0 ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public void RefreshTheme()

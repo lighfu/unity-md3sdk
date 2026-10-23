@@ -11,8 +11,33 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3NumberField : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3NumberField, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3NumberField, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3NumberField>
+        {
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "Value" };
+            readonly UxmlFloatAttributeDescription _value = new UxmlFloatAttributeDescription { name = "value", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _min = new UxmlFloatAttributeDescription { name = "min", defaultValue = float.MinValue };
+            readonly UxmlFloatAttributeDescription _max = new UxmlFloatAttributeDescription { name = "max", defaultValue = float.MaxValue };
+            readonly UxmlFloatAttributeDescription _step = new UxmlFloatAttributeDescription { name = "step", defaultValue = 1f };
+            readonly UxmlBoolAttributeDescription _integer = new UxmlBoolAttributeDescription { name = "int-mode", defaultValue = false };
+
+            public override MD3NumberField CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3NumberField(_label.GetValueFromBag(bag, cc), _value.GetValueFromBag(bag, cc), _min.GetValueFromBag(bag, cc), _max.GetValueFromBag(bag, cc), _step.GetValueFromBag(bag, cc), _integer.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3NumberField)element;
+                el._min = _min.GetValueFromBag(bag, cc);
+                el._max = Mathf.Max(el._min, _max.GetValueFromBag(bag, cc));
+                el._step = Mathf.Max(0.001f, _step.GetValueFromBag(bag, cc));
+                el._intMode = _integer.GetValueFromBag(bag, cc);
+                el._format = el._intMode ? "0" : DetermineFormat(el._step);
+                el._value = el.Clamp(_value.GetValueFromBag(bag, cc));
+                el.LabelText = _label.GetValueFromBag(bag, cc);
+                el.SyncInputText();
+            }
+        }
 
         public event Action<float> changed;
 
@@ -21,11 +46,11 @@ namespace AjisaiFlow.MD3SDK.Editor
         readonly VisualElement _decrementBtn;
         readonly TextField _input;
         readonly VisualElement _incrementBtn;
-        readonly float _min;
-        readonly float _max;
-        readonly float _step;
-        readonly bool _intMode;
-        readonly string _format;
+        float _min;
+        float _max;
+        float _step;
+        bool _intMode;
+        string _format;
         MD3Theme _theme;
         bool _focused;
         bool _hovered;

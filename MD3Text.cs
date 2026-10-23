@@ -26,11 +26,30 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3Text : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Text, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Text, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Text>
+        {
+            readonly UxmlStringAttributeDescription _text = new UxmlStringAttributeDescription { name = "text", defaultValue = "Text" };
+            readonly UxmlEnumAttributeDescription<MD3TextStyle> _text_style = new UxmlEnumAttributeDescription<MD3TextStyle> { name = "text-style", defaultValue = MD3TextStyle.Body };
+            readonly UxmlColorAttributeDescription _color = new UxmlColorAttributeDescription { name = "color", defaultValue = Color.clear };
+
+            public override MD3Text CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Text(_text.GetValueFromBag(bag, cc), _text_style.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Text)ve;
+                el.Text = _text.GetValueFromBag(bag, cc);
+                el.RemoveFromClassList(StyleClass(el._textStyle));
+                el._textStyle = _text_style.GetValueFromBag(bag, cc);
+                el.AddToClassList(StyleClass(el._textStyle));
+                el.ColorOverride = MD3Uxml.TryGetAttribute(bag, cc, "color", out _) ? _color.GetValueFromBag(bag, cc) : (Color?)null;
+                base.Init(ve, bag, cc);
+            }
+        }
 
         readonly Label _label;
-        readonly MD3TextStyle _textStyle;
+        MD3TextStyle _textStyle;
         MD3Theme _theme;
         Color? _colorOverride;
 

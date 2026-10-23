@@ -5,8 +5,21 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Tag : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Tag, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Tag, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Tag>
+        {
+            readonly UxmlStringAttributeDescription _text = new UxmlStringAttributeDescription { name = "text", defaultValue = "Tag" };
+
+            public override MD3Tag CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Tag(_text.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Tag)ve;
+                el.Text = _text.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+            }
+        }
 
         readonly Label _label;
         MD3Theme _theme;

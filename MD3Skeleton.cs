@@ -6,8 +6,21 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Skeleton : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Skeleton, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Skeleton, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Skeleton>
+        {
+            readonly UxmlBoolAttributeDescription _circle = new UxmlBoolAttributeDescription { name = "circle", defaultValue = false };
+
+            public override MD3Skeleton CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Skeleton();
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Skeleton)ve;
+                el.EnableInClassList("md3-skeleton--circle", _circle.GetValueFromBag(bag, cc));
+                base.Init(ve, bag, cc);
+            }
+        }
 
         static Texture2D _shimmerTex;
         static Texture2D GetShimmerTexture()

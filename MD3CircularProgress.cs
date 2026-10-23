@@ -15,12 +15,36 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3CircularProgress : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3CircularProgress, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3CircularProgress, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3CircularProgress>
+        {
+            readonly UxmlFloatAttributeDescription _value = new UxmlFloatAttributeDescription { name = "value", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _size = new UxmlFloatAttributeDescription { name = "size", defaultValue = 40f };
+            readonly UxmlBoolAttributeDescription _indeterminate = new UxmlBoolAttributeDescription { name = "indeterminate", defaultValue = false };
+            readonly UxmlEnumAttributeDescription<MD3CircularProgressStyle> _progress_style = new UxmlEnumAttributeDescription<MD3CircularProgressStyle> { name = "progress-style", defaultValue = MD3CircularProgressStyle.Standard };
+            readonly UxmlFloatAttributeDescription _stroke_width = new UxmlFloatAttributeDescription { name = "stroke-width", defaultValue = 0f };
+
+            public override MD3CircularProgress CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3CircularProgress(_value.GetValueFromBag(bag, cc), _size.GetValueFromBag(bag, cc), _indeterminate.GetValueFromBag(bag, cc), _progress_style.GetValueFromBag(bag, cc), _stroke_width.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3CircularProgress)ve;
+                el._size = _size.GetValueFromBag(bag, cc);
+                el._circStyle = _progress_style.GetValueFromBag(bag, cc);
+                el.Value = _value.GetValueFromBag(bag, cc);
+                el.StrokeWidth = _stroke_width.GetValueFromBag(bag, cc);
+                el._indeterminate = _indeterminate.GetValueFromBag(bag, cc);
+                el.style.width = el._size;
+                el.style.height = el._size;
+                if (el.panel != null) { el.StopAnim(); if (el._indeterminate || el._circStyle != MD3CircularProgressStyle.Standard) el.StartAnim(); }
+                base.Init(ve, bag, cc);
+            }
+        }
 
         MD3Theme _theme;
-        readonly float _size;
-        readonly MD3CircularProgressStyle _circStyle;
+        float _size;
+        MD3CircularProgressStyle _circStyle;
         float _strokeWidth;
         bool _indeterminate;
         double _startTime;

@@ -12,8 +12,37 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3SplitPane : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3SplitPane, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3SplitPane, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3SplitPane>
+        {
+            readonly UxmlEnumAttributeDescription<MD3SplitDirection> _direction = new UxmlEnumAttributeDescription<MD3SplitDirection> { name = "direction", defaultValue = MD3SplitDirection.Horizontal };
+            readonly UxmlFloatAttributeDescription _ratio = new UxmlFloatAttributeDescription { name = "initial-ratio", defaultValue = 0.5f };
+            readonly UxmlFloatAttributeDescription _minFirst = new UxmlFloatAttributeDescription { name = "min-first", defaultValue = 100f };
+            readonly UxmlFloatAttributeDescription _minSecond = new UxmlFloatAttributeDescription { name = "min-second", defaultValue = 100f };
+
+            public override MD3SplitPane CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3SplitPane { _declarative = true };
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3SplitPane)ve;
+                el._direction = _direction.GetValueFromBag(bag, cc);
+                el._initialRatio = Mathf.Clamp01(_ratio.GetValueFromBag(bag, cc));
+                el._minFirst = Mathf.Max(0f, _minFirst.GetValueFromBag(bag, cc));
+                el._minSecond = Mathf.Max(0f, _minSecond.GetValueFromBag(bag, cc));
+                el._pendingInitialLayout = true;
+                bool horizontal = el._direction == MD3SplitDirection.Horizontal;
+                el.style.flexDirection = horizontal ? FlexDirection.Row : FlexDirection.Column;
+                el._first.style.width = StyleKeyword.Null;
+                el._first.style.height = StyleKeyword.Null;
+                el._handle.style.width = horizontal ? new StyleLength(12f) : new StyleLength(StyleKeyword.Null);
+                el._handle.style.height = horizontal ? new StyleLength(StyleKeyword.Null) : new StyleLength(12f);
+                el._handleBar.style.width = horizontal ? 4f : 32f;
+                el._handleBar.style.height = horizontal ? 32f : 4f;
+                base.Init(ve, bag, cc);
+                using (var evt = GeometryChangedEvent.GetPooled(Rect.zero, el.layout)) el.ApplyInitialRatio(evt);
+            }
+        }
 
         public event Action<float> ratioChanged;
 
@@ -21,7 +50,10 @@ namespace AjisaiFlow.MD3SDK.Editor
         readonly VisualElement _second;
         readonly VisualElement _handle;
         readonly VisualElement _handleBar;
-        readonly MD3SplitDirection _direction;
+        MD3SplitDirection _direction;
+        float _initialRatio;
+        bool _pendingInitialLayout = true;
+        bool _declarative;
         MD3Theme _theme;
         bool _dragging;
         float _dragStartPos;
@@ -60,6 +92,7 @@ namespace AjisaiFlow.MD3SDK.Editor
             float initialRatio = 0.5f, float minFirst = 100f, float minSecond = 100f)
         {
             _direction = direction;
+            _initialRatio = initialRatio;
             _minFirst = minFirst;
             _minSecond = minSecond;
 
@@ -121,23 +154,7 @@ namespace AjisaiFlow.MD3SDK.Editor
             _second.style.overflow = Overflow.Hidden;
             Add(_second);
 
-            // Apply initial ratio on first layout only
-            EventCallback<GeometryChangedEvent> initLayout = null;
-            initLayout = e =>
-            {
-                if (_dragging) return;
-                float total = direction == MD3SplitDirection.Horizontal ? e.newRect.width : e.newRect.height;
-                if (total <= 0) return;
-                float handleSize = 12f;
-                float firstSize = (total - handleSize) * initialRatio;
-                firstSize = Mathf.Clamp(firstSize, _minFirst, total - handleSize - _minSecond);
-                if (direction == MD3SplitDirection.Horizontal)
-                    _first.style.width = firstSize;
-                else
-                    _first.style.height = firstSize;
-                UnregisterCallback(initLayout);
-            };
-            RegisterCallback(initLayout);
+            RegisterCallback<GeometryChangedEvent>(ApplyInitialRatio);
 
             // Drag events
             _handle.RegisterCallback<MouseDownEvent>(OnDragStart);
@@ -149,7 +166,46 @@ namespace AjisaiFlow.MD3SDK.Editor
                 if (!_dragging) _handleBar.style.opacity = 0.5f;
             });
 
-            RegisterCallback<AttachToPanelEvent>(_ => RefreshTheme());
+            RegisterCallback<AttachToPanelEvent>(evt =>
+            {
+                if (evt.target != this) return;
+                if (_declarative) AdoptDeclarativePanes();
+                RefreshTheme();
+            });
+        }
+
+        void ApplyInitialRatio(GeometryChangedEvent evt)
+        {
+            if (_declarative) AdoptDeclarativePanes();
+            if (!_pendingInitialLayout || _dragging) return;
+            float total = _direction == MD3SplitDirection.Horizontal ? evt.newRect.width : evt.newRect.height;
+            if (!(total > 0f)) return;
+            float available = Mathf.Max(0f, total - 12f);
+            float firstSize = Mathf.Clamp(available * _initialRatio, Mathf.Min(_minFirst, available), Mathf.Max(Mathf.Min(_minFirst, available), available - _minSecond));
+            if (_direction == MD3SplitDirection.Horizontal) _first.style.width = firstSize;
+            else _first.style.height = firstSize;
+            _pendingInitialLayout = false;
+        }
+
+        void AdoptDeclarativePanes()
+        {
+            // UXML children arrive after factory creation. Keep the built-in panels/handle
+            // intact and move authored content into the appropriate panel on attachment.
+            var authored = new System.Collections.Generic.List<VisualElement>();
+            foreach (var child in hierarchy.Children())
+                if (child != _first && child != _second && child != _handle) authored.Add(child);
+            foreach (var child in authored)
+            {
+                var pane = child as MD3Pane;
+                if (pane != null) RoutePane(pane);
+                else (_first.childCount == 0 ? _first : _second).Add(child);
+            }
+        }
+
+        internal void RoutePane(MD3Pane pane)
+        {
+            var target = string.Equals(pane.Slot, "second", StringComparison.OrdinalIgnoreCase) ? _second : _first;
+            if (pane.parent != target) target.Add(pane);
         }
 
         void OnDragStart(MouseDownEvent e)
@@ -219,4 +275,43 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         MD3Theme ResolveTheme() => MD3Theme.Resolve(this);
     }
+
+    /// <summary>Declarative content for the first or second panel of an MD3SplitPane.</summary>
+    public class MD3Pane : VisualElement
+    {
+        public new class UxmlFactory : MD3UxmlFactory<MD3Pane, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Pane>
+        {
+            readonly UxmlStringAttributeDescription _slot = new UxmlStringAttributeDescription { name = "pane", defaultValue = "first" };
+            public override MD3Pane CreateElement(IUxmlAttributes bag, CreationContext cc) => new MD3Pane();
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                ((MD3Pane)ve).Slot = _slot.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+            }
+        }
+
+        string _slot = "first";
+
+        public string Slot
+        {
+            get => _slot;
+            set
+            {
+                _slot = value;
+                this.GetFirstAncestorOfType<MD3SplitPane>()?.RoutePane(this);
+            }
+        }
+
+        public MD3Pane()
+        {
+            AddToClassList("md3-pane");
+            style.flexGrow = 1;
+            RegisterCallback<AttachToPanelEvent>(evt =>
+            {
+                if (evt.target == this) this.GetFirstAncestorOfType<MD3SplitPane>()?.RoutePane(this);
+            });
+        }
+    }
+
 }

@@ -10,14 +10,33 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3SuccessCheck : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3SuccessCheck, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3SuccessCheck, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3SuccessCheck>
+        {
+            readonly UxmlFloatAttributeDescription _size = new UxmlFloatAttributeDescription { name = "size", defaultValue = 64f };
+            readonly UxmlBoolAttributeDescription _play_on_attach = new UxmlBoolAttributeDescription { name = "play-on-attach", defaultValue = false };
+
+            public override MD3SuccessCheck CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3SuccessCheck(_size.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3SuccessCheck)ve;
+                el._size = _size.GetValueFromBag(bag, cc);
+                el.style.width = el._size * 1.6f;
+                el.style.height = el._size * 1.6f;
+                el._playOnAttach = _play_on_attach.GetValueFromBag(bag, cc);
+                el.MarkDirtyRepaint();
+                base.Init(ve, bag, cc);
+            }
+        }
 
         MD3Theme _theme;
-        readonly float _size;
+        float _size;
 
         double _startTime;
         bool _playing;
+        bool _playOnAttach;
         bool _finished;
 
         // ── タイムライン (秒) ──
@@ -59,7 +78,11 @@ namespace AjisaiFlow.MD3SDK.Editor
             MarkDirtyRepaint();
         }
 
-        void OnAttach(AttachToPanelEvent evt) => RefreshTheme();
+        void OnAttach(AttachToPanelEvent evt)
+        {
+            RefreshTheme();
+            if (_playOnAttach) Play();
+        }
         void OnDetach(DetachFromPanelEvent evt) => Stop();
 
         /// <summary>アニメーション再生開始</summary>

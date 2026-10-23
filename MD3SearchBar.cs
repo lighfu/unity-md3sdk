@@ -7,8 +7,28 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3SearchBar : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3SearchBar, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3SearchBar, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3SearchBar>
+        {
+            readonly UxmlStringAttributeDescription _placeholder = new UxmlStringAttributeDescription { name = "placeholder", defaultValue = "Search..." };
+            readonly UxmlStringAttributeDescription _value = new UxmlStringAttributeDescription { name = "value", defaultValue = "" };
+            readonly UxmlStringAttributeDescription _suggestions = new UxmlStringAttributeDescription { name = "suggestions", defaultValue = "" };
+
+            public override MD3SearchBar CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3SearchBar(_placeholder.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3SearchBar)element;
+                el.SetUxmlPlaceholder(_placeholder.GetValueFromBag(bag, cc));
+                el._input.SetValueWithoutNotify(_value.GetValueFromBag(bag, cc));
+                el.UpdateClearButton();
+                el.CloseDropdown();
+                el._suggestions = MD3Uxml.ParseList(_suggestions.GetValueFromBag(bag, cc));
+                el.RebuildDropdownItems();
+            }
+        }
 
         public event Action<string> searchChanged;
         public event Action<int> suggestionSelected;
@@ -116,6 +136,38 @@ namespace AjisaiFlow.MD3SDK.Editor
             UpdateClearButton();
             CloseDropdown();
             searchChanged?.Invoke("");
+        }
+
+        Label _uxmlPlaceholder;
+
+        void SetUxmlPlaceholder(string text)
+        {
+            if (_uxmlPlaceholder == null)
+            {
+                _uxmlPlaceholder = new Label();
+                _uxmlPlaceholder.AddToClassList("md3-search-bar__placeholder");
+                _uxmlPlaceholder.pickingMode = PickingMode.Ignore;
+                _uxmlPlaceholder.style.position = Position.Absolute;
+                _uxmlPlaceholder.style.left = 0;
+                _uxmlPlaceholder.style.top = 0;
+                _uxmlPlaceholder.style.bottom = 0;
+                _uxmlPlaceholder.style.unityTextAlign = TextAnchor.MiddleLeft;
+                _uxmlPlaceholder.style.opacity = 0.6f;
+                _input.Add(_uxmlPlaceholder);
+                _input.RegisterValueChangedCallback(_ => UpdateUxmlPlaceholder());
+                _input.RegisterCallback<FocusInEvent>(_ => _uxmlPlaceholder.style.display = DisplayStyle.None);
+                _input.RegisterCallback<FocusOutEvent>(_ => UpdateUxmlPlaceholder());
+            }
+            _uxmlPlaceholder.text = text;
+            UpdateUxmlPlaceholder();
+        }
+
+        void UpdateUxmlPlaceholder()
+        {
+            if (_uxmlPlaceholder == null) return;
+            _uxmlPlaceholder.style.display = string.IsNullOrEmpty(_input.value)
+                && !string.IsNullOrEmpty(_uxmlPlaceholder.text) ? DisplayStyle.Flex : DisplayStyle.None;
+            _uxmlPlaceholder.style.color = _theme?.OnSurfaceVariant ?? Color.gray;
         }
 
         public void RefreshTheme()

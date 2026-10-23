@@ -6,16 +6,44 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3ListItem : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3ListItem, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3ListItem, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3ListItem>
+        {
+            readonly UxmlStringAttributeDescription _headline = new UxmlStringAttributeDescription { name = "headline", defaultValue = "Item" };
+            readonly UxmlStringAttributeDescription _supporting = new UxmlStringAttributeDescription { name = "supporting", defaultValue = null };
+            readonly UxmlStringAttributeDescription _avatar = new UxmlStringAttributeDescription { name = "avatar", defaultValue = null };
+            readonly UxmlStringAttributeDescription _trailing = new UxmlStringAttributeDescription { name = "trailing", defaultValue = null };
+            readonly UxmlStringAttributeDescription _avatarImage = new UxmlStringAttributeDescription { name = "avatar-image", defaultValue = null };
+
+            public override MD3ListItem CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var headline = _headline.GetValueFromBag(bag, cc);
+                var supporting = _supporting.GetValueFromBag(bag, cc);
+                var avatar = _avatar.GetValueFromBag(bag, cc);
+                var trailing = _trailing.GetValueFromBag(bag, cc);
+                var avatarImage = _avatarImage.GetValueFromBag(bag, cc);
+                return new MD3ListItem(headline, supporting, avatar ?? (string.IsNullOrEmpty(avatarImage) ? null : ""), trailing);
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3ListItem)ve;
+                element.SetHeadline(_headline.GetValueFromBag(bag, cc));
+                element.SetAvatar(_avatar.GetValueFromBag(bag, cc), MD3Uxml.LoadAsset<Texture2D>(_avatarImage.GetValueFromBag(bag, cc)));
+                element.SetSupporting(_supporting.GetValueFromBag(bag, cc));
+                element.SetTrailing(_trailing.GetValueFromBag(bag, cc));
+                if (!string.IsNullOrEmpty(_avatarImage.GetValueFromBag(bag, cc))) element.SetAvatarImage(MD3Uxml.LoadAsset<Texture2D>(_avatarImage.GetValueFromBag(bag, cc)));
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action clicked;
 
-        readonly VisualElement _avatar;
-        readonly Label _avatarText;
+        VisualElement _avatar;
+        Label _avatarText;
         readonly Label _headline;
-        readonly Label _supporting;
-        readonly Label _trailing;
+        Label _supporting;
+        Label _trailing;
         MD3Theme _theme;
         bool _hovered;
         bool _pressed;
@@ -86,6 +114,26 @@ namespace AjisaiFlow.MD3SDK.Editor
                 _avatarText.style.display = DisplayStyle.None;
         }
 
+        void SetAvatar(string text, Texture2D texture)
+        {
+            if (_avatar == null && (text != null || texture != null))
+            {
+                _avatar = new VisualElement();
+                _avatar.AddToClassList("md3-list-item__avatar");
+                _avatar.pickingMode = PickingMode.Ignore;
+                _avatarText = new Label();
+                _avatarText.AddToClassList("md3-list-item__avatar-text");
+                _avatarText.pickingMode = PickingMode.Ignore;
+                _avatar.Add(_avatarText);
+                hierarchy.Insert(0, _avatar);
+            }
+            if (_avatar == null) return;
+            _avatar.style.display = text != null || texture != null ? DisplayStyle.Flex : DisplayStyle.None;
+            _avatarText.text = text;
+            _avatar.style.backgroundImage = texture == null ? new StyleBackground(StyleKeyword.Null) : new StyleBackground(texture);
+            _avatarText.style.display = texture == null ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
         public void RefreshTheme()
         {
             _theme = ResolveTheme();
@@ -129,13 +177,31 @@ namespace AjisaiFlow.MD3SDK.Editor
         /// <summary>Update supporting text (for virtual list rebinding).</summary>
         public void SetSupporting(string text)
         {
-            if (_supporting != null) _supporting.text = text;
+            if (_supporting == null && text != null)
+            {
+                _supporting = new Label();
+                _supporting.AddToClassList("md3-list-item__supporting");
+                _supporting.pickingMode = PickingMode.Ignore;
+                _headline.parent.Add(_supporting);
+            }
+            if (_supporting == null) return;
+            _supporting.text = text;
+            _supporting.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         /// <summary>Update trailing text (for virtual list rebinding).</summary>
         public void SetTrailing(string text)
         {
-            if (_trailing != null) _trailing.text = text;
+            if (_trailing == null && text != null)
+            {
+                _trailing = new Label();
+                _trailing.AddToClassList("md3-list-item__trailing");
+                _trailing.pickingMode = PickingMode.Ignore;
+                hierarchy.Add(_trailing);
+            }
+            if (_trailing == null) return;
+            _trailing.text = text;
+            _trailing.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         MD3Theme ResolveTheme() => MD3Theme.Resolve(this);

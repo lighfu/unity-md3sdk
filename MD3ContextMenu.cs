@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -6,10 +7,43 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3ContextMenu : VisualElement, IMD3Themeable
     {
+        public new class UxmlFactory : MD3UxmlFactory<MD3ContextMenu, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3ContextMenu>
+        {
+            readonly UxmlStringAttributeDescription _items = new UxmlStringAttributeDescription { name = "items", defaultValue = "" };
+
+            public override MD3ContextMenu CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var items = _items.GetValueFromBag(bag, cc);
+                var element = new MD3ContextMenu(CreateItems(items));
+                return element;
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3ContextMenu)ve;
+                element.SetItems(CreateItems(_items.GetValueFromBag(bag, cc)));
+                base.Init(ve, bag, cc);
+            }
+        }
+
         public event Action<int> selected;
 
         readonly VisualElement _menu;
-        readonly (string label, Action action)[] _items;
+        readonly List<MD3MenuItem> _generatedItems = new List<MD3MenuItem>();
+        readonly HashSet<MD3MenuItem> _wiredItems = new HashSet<MD3MenuItem>();
+
+        public override VisualElement contentContainer => _menu ?? this;
+
+        public MD3ContextMenu() : this(new (string label, Action action)[0]) { }
+
+        static (string label, Action action)[] CreateItems(string value)
+        {
+            var labels = MD3Uxml.ParseList(value);
+            var items = new (string label, Action action)[labels.Length];
+            for (int i = 0; i < labels.Length; i++) items[i] = (labels[i], null);
+            return items;
+        }
         MD3Theme _theme;
         VisualElement _scrim;
         MD3AnimationHandle _menuAnim;
@@ -17,25 +51,56 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         public MD3ContextMenu((string label, Action action)[] items)
         {
-            _items = items;
-
             _menu = new VisualElement();
             _menu.AddToClassList("md3-context-menu");
             _menu.style.position = Position.Absolute;
+            hierarchy.Add(_menu);
+            style.display = DisplayStyle.None;
+            SetItems(items);
+            RegisterCallback<AttachToPanelEvent>(_ => WireDeclarativeItems());
+            _menu.RegisterCallback<GeometryChangedEvent>(_ => WireDeclarativeItems());
+        }
 
-            for (int i = 0; i < items.Length; i++)
+        void SetItems((string label, Action action)[] items)
+        {
+            foreach (var item in _generatedItems)
             {
-                var item = new MD3MenuItem(items[i].label);
-                var idx = i;
-                var action = items[i].action;
-                item.clicked += () =>
-                {
-                    action?.Invoke();
-                    selected?.Invoke(idx);
-                    Close();
-                };
-                _menu.Add(item);
+                _wiredItems.Remove(item);
+                item.RemoveFromHierarchy();
             }
+            _generatedItems.Clear();
+            if (items == null) return;
+            foreach (var entry in items)
+            {
+                var item = new MD3MenuItem(entry.label);
+                _generatedItems.Add(item);
+                _menu.Add(item);
+                WireItem(item, entry.action);
+            }
+        }
+
+        void WireDeclarativeItems()
+        {
+            foreach (var child in _menu.Children())
+                if (child is MD3MenuItem item) WireItem(item, null);
+        }
+
+        void WireItem(MD3MenuItem item, Action action)
+        {
+            if (!_wiredItems.Add(item)) return;
+            item.clicked += () =>
+            {
+                action?.Invoke();
+                int index = 0;
+                foreach (var child in _menu.Children())
+                {
+                    if (!(child is MD3MenuItem candidate)) continue;
+                    if (candidate == item) break;
+                    index++;
+                }
+                selected?.Invoke(index);
+                Close();
+            };
         }
 
         public void ShowAt(VisualElement anchor)
@@ -86,6 +151,7 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         void AddMenu(VisualElement themedRoot, VisualElement anchor)
         {
+            WireDeclarativeItems();
             MD3Overlay.InheritScope(_menu, anchor);
             _theme = ResolveTheme();
             _scrim = MD3Overlay.AddScrim(themedRoot, Color.clear, Close);

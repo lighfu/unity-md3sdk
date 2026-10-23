@@ -7,8 +7,27 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3NavBarItem : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3NavBarItem, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3NavBarItem, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3NavBarItem>
+        {
+            readonly UxmlStringAttributeDescription _icon = new UxmlStringAttributeDescription { name = "icon", defaultValue = MD3Icon.Home };
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "Home" };
+            readonly UxmlBoolAttributeDescription _selected = new UxmlBoolAttributeDescription { name = "selected", defaultValue = false };
+
+            public override MD3NavBarItem CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3NavBarItem(MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc)), _label.GetValueFromBag(bag, cc), _selected.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3NavBarItem)element;
+                el._icon.text = MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc));
+                MD3Icon.CheckIcon(el._icon);
+                el._label.text = _label.GetValueFromBag(bag, cc);
+                el._selected = _selected.GetValueFromBag(bag, cc);
+                el.ApplyColors();
+            }
+        }
 
         public event Action<bool> changed;
 
@@ -40,6 +59,13 @@ namespace AjisaiFlow.MD3SDK.Editor
             }
         }
         bool _selected;
+
+        public string Text { get => _label.text; set => _label.text = value; }
+        public string Icon
+        {
+            get => _icon.text;
+            set { _icon.text = value; MD3Icon.CheckIcon(_icon); }
+        }
 
         public MD3NavBarItem() : this(MD3Icon.Home, "Home") { }
 
@@ -188,8 +214,24 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3NavBar : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3NavBar, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3NavBar, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3NavBar>
+        {
+            readonly UxmlStringAttributeDescription _labels = new UxmlStringAttributeDescription { name = "labels", defaultValue = "Home|Starred" };
+            readonly UxmlStringAttributeDescription _icons = new UxmlStringAttributeDescription { name = "icons", defaultValue = "Home|Star" };
+            readonly UxmlIntAttributeDescription _selected = new UxmlIntAttributeDescription { name = "selected-index", defaultValue = 0 };
+
+            public override MD3NavBar CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3NavBar(UxmlEntries(MD3Uxml.ParseList(_labels.GetValueFromBag(bag, cc)), MD3Uxml.ParseList(_icons.GetValueFromBag(bag, cc))), _selected.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3NavBar)element;
+                el.SetUxmlEntries(UxmlEntries(MD3Uxml.ParseList(_labels.GetValueFromBag(bag, cc)), MD3Uxml.ParseList(_icons.GetValueFromBag(bag, cc))), _selected.GetValueFromBag(bag, cc));
+                el.EnableUxmlChildren();
+            }
+        }
 
         public event Action<int> changed;
 
@@ -262,6 +304,86 @@ namespace AjisaiFlow.MD3SDK.Editor
                 if (!_isAnimating)
                     PositionHighlight(false);
             });
+        }
+
+        static (string icon, string label)[] UxmlEntries(string[] labels, string[] icons)
+        {
+            var entries = new (string icon, string label)[labels.Length];
+            for (int i = 0; i < labels.Length; i++)
+                entries[i] = (MD3Uxml.ResolveIcon(i < icons.Length ? icons[i] : MD3Icon.Home), labels[i]);
+            return entries;
+        }
+
+        bool _uxmlChildrenEnabled;
+        bool _uxmlHasAuthoredChildren;
+        readonly Dictionary<MD3NavBarItem, Action<bool>> _uxmlChildHandlers = new Dictionary<MD3NavBarItem, Action<bool>>();
+
+        void SetUxmlEntries((string icon, string label)[] entries, int selectedIndex)
+        {
+            _selectedIndex = selectedIndex;
+            if (!_uxmlHasAuthoredChildren)
+            {
+                bool same = entries.Length == _items.Count;
+                for (int i = 0; same && i < entries.Length; i++)
+                    same = entries[i].label == _items[i].Text && entries[i].icon == _items[i].Icon;
+                if (!same)
+                {
+                    foreach (var item in _items) item.RemoveFromHierarchy();
+                    _items.Clear();
+                    for (int i = 0; i < entries.Length; i++)
+                    {
+                        var item = new MD3NavBarItem(entries[i].icon, entries[i].label, i == selectedIndex);
+                        item._useSharedHighlight = true;
+                        int index = i;
+                        item.changed += selected => { if (selected) SelectedIndex = index; };
+                        _items.Add(item);
+                        Add(item);
+                    }
+                }
+            }
+            UpdateSelection(++_selectionVersion);
+        }
+
+        void EnableUxmlChildren()
+        {
+            if (_uxmlChildrenEnabled) return;
+            _uxmlChildrenEnabled = true;
+            RegisterCallback<AttachToPanelEvent>(_ => AdoptUxmlChildren());
+            RegisterCallback<GeometryChangedEvent>(_ => AdoptUxmlChildren());
+            schedule.Execute(AdoptUxmlChildren);
+        }
+
+        internal void AdoptUxmlChildren()
+        {
+            var children = new List<MD3NavBarItem>();
+            foreach (var child in Children())
+                if (child is MD3NavBarItem item) children.Add(item);
+            bool hasNew = children.Exists(item => !_items.Contains(item));
+            if (!_uxmlHasAuthoredChildren && !hasNew) return;
+            if (!_uxmlHasAuthoredChildren)
+            {
+                foreach (var generated in _items) generated.RemoveFromHierarchy();
+                children.RemoveAll(item => _items.Contains(item));
+                _uxmlHasAuthoredChildren = true;
+            }
+            bool same = children.Count == _items.Count;
+            for (int i = 0; same && i < children.Count; i++) same = children[i] == _items[i];
+            if (same) return;
+            foreach (var entry in _uxmlChildHandlers) entry.Key.changed -= entry.Value;
+            _uxmlChildHandlers.Clear();
+            _items.Clear();
+            _items.AddRange(children);
+            foreach (var item in _items)
+            {
+                item._useSharedHighlight = true;
+                Action<bool> handler = selected =>
+                {
+                    if (selected) SelectedIndex = _items.IndexOf(item);
+                };
+                _uxmlChildHandlers.Add(item, handler);
+                item.changed += handler;
+            }
+            UpdateSelection(++_selectionVersion);
         }
 
         public void RefreshTheme()

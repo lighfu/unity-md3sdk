@@ -14,8 +14,8 @@ namespace AjisaiFlow.MD3SDK.Editor
     {
         public event Action<int, T> itemClicked;
 
-        readonly float _itemHeight;
-        readonly int _overscan;
+        float _itemHeight;
+        int _overscan;
         readonly ScrollView _scrollView;
         readonly VisualElement _topSpacer;
         readonly VisualElement _bottomSpacer;
@@ -34,8 +34,8 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         public MD3VirtualList(float itemHeight = 48f, int overscan = 2)
         {
-            _itemHeight = itemHeight;
-            _overscan = overscan;
+            _itemHeight = float.IsNaN(itemHeight) || float.IsInfinity(itemHeight) ? 48f : Mathf.Max(1f, itemHeight);
+            _overscan = Mathf.Max(0, overscan);
             AddToClassList("md3-virtual-list");
             style.flexGrow = 1;
             style.overflow = Overflow.Hidden;
@@ -63,6 +63,21 @@ namespace AjisaiFlow.MD3SDK.Editor
             _scrollView.verticalScroller.valueChanged += _ => OnScroll();
             RegisterCallback<AttachToPanelEvent>(OnAttach);
             RegisterCallback<GeometryChangedEvent>(_ => OnScroll());
+        }
+
+        /// <summary>Fixed row height used by virtualization.</summary>
+        public float ItemHeight => _itemHeight;
+
+        /// <summary>Additional rows retained above and below the viewport.</summary>
+        public int Overscan => _overscan;
+
+        protected void ConfigureVirtualization(float itemHeight, int overscan)
+        {
+            _itemHeight = float.IsNaN(itemHeight) || float.IsInfinity(itemHeight) ? 48f : Mathf.Max(1f, itemHeight);
+            _overscan = Mathf.Max(0, overscan);
+            RecycleAll();
+            _lastScrollY = -1f;
+            OnScroll();
         }
 
         /// <summary>
@@ -288,4 +303,40 @@ namespace AjisaiFlow.MD3SDK.Editor
             _lastVisible = -1;
         }
     }
+
+    /// <summary>UXML-friendly string specialization. Use MD3VirtualList&lt;T&gt; for typed data binding.</summary>
+    public class MD3VirtualList : MD3VirtualList<string>
+    {
+        public new class UxmlFactory : MD3UxmlFactory<MD3VirtualList, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3VirtualList>
+        {
+            readonly UxmlFloatAttributeDescription _itemHeight = new UxmlFloatAttributeDescription { name = "item-height", defaultValue = 48f };
+            readonly UxmlIntAttributeDescription _overscan = new UxmlIntAttributeDescription { name = "overscan", defaultValue = 2 };
+            readonly UxmlStringAttributeDescription _items = new UxmlStringAttributeDescription { name = "items", defaultValue = "" };
+
+            public override MD3VirtualList CreateElement(IUxmlAttributes bag, CreationContext cc) => new MD3VirtualList();
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3VirtualList)ve;
+                el.ConfigureVirtualization(_itemHeight.GetValueFromBag(bag, cc), _overscan.GetValueFromBag(bag, cc));
+                el.SetItems(MD3Uxml.ParseList(_items.GetValueFromBag(bag, cc)));
+                base.Init(ve, bag, cc);
+            }
+        }
+
+        IReadOnlyList<string> _items = Array.Empty<string>();
+        public IReadOnlyList<string> Items => _items;
+
+        public MD3VirtualList() : base() { }
+
+        public MD3VirtualList(float itemHeight, int overscan = 2) : base(itemHeight, overscan) { }
+
+        public void SetItems(IReadOnlyList<string> items)
+        {
+            _items = items ?? Array.Empty<string>();
+            SetData(_items, (text, element, index) => ((MD3ListItem)element).SetHeadline(text));
+        }
+    }
+
 }

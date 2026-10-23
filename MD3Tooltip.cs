@@ -6,10 +6,39 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Tooltip : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Tooltip, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Tooltip, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Tooltip>
+        {
+            readonly UxmlStringAttributeDescription _text = new UxmlStringAttributeDescription { name = "text", defaultValue = "" };
+            readonly UxmlBoolAttributeDescription _rich = new UxmlBoolAttributeDescription { name = "rich", defaultValue = false };
+            readonly UxmlStringAttributeDescription _title = new UxmlStringAttributeDescription { name = "title", defaultValue = "" };
+            readonly UxmlStringAttributeDescription _description = new UxmlStringAttributeDescription { name = "description", defaultValue = "" };
+            readonly UxmlStringAttributeDescription _actionLabel = new UxmlStringAttributeDescription { name = "action-label", defaultValue = null };
+            readonly UxmlBoolAttributeDescription _open = new UxmlBoolAttributeDescription { name = "open", defaultValue = false };
 
-        readonly bool _isRich;
+            public override MD3Tooltip CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var text = _text.GetValueFromBag(bag, cc);
+                var rich = _rich.GetValueFromBag(bag, cc);
+                var title = _title.GetValueFromBag(bag, cc);
+                var description = _description.GetValueFromBag(bag, cc);
+                var actionLabel = _actionLabel.GetValueFromBag(bag, cc);
+                var open = _open.GetValueFromBag(bag, cc);
+                return rich ? MD3Tooltip.Rich(title, description, actionLabel) : MD3Tooltip.Plain(text);
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3Tooltip)ve;
+                element.Configure(_rich.GetValueFromBag(bag, cc), _text.GetValueFromBag(bag, cc), _title.GetValueFromBag(bag, cc), _description.GetValueFromBag(bag, cc), _actionLabel.GetValueFromBag(bag, cc));
+                element.style.display = _open.GetValueFromBag(bag, cc) ? DisplayStyle.Flex : DisplayStyle.None;
+                base.Init(ve, bag, cc);
+            }
+        }
+
+        bool _isRich;
+        Action _onAction;
+        public event Action actionClicked;
         Label _text;
         Label _title;
         Label _description;
@@ -31,46 +60,50 @@ namespace AjisaiFlow.MD3SDK.Editor
         public static MD3Tooltip Plain(string text)
         {
             var tip = new MD3Tooltip(false);
-
-            tip._text = new Label(text);
-            tip._text.AddToClassList("md3-tooltip__text");
-            tip._text.pickingMode = PickingMode.Ignore;
-            tip.Add(tip._text);
-
+            tip.Configure(false, text, null, null, null);
             return tip;
         }
 
         public static MD3Tooltip Rich(string title, string description, string actionLabel = null, Action onAction = null)
         {
-            var tip = new MD3Tooltip(true);
-
-            tip._title = new Label(title);
-            tip._title.AddToClassList("md3-tooltip__title");
-            tip._title.pickingMode = PickingMode.Ignore;
-            tip.Add(tip._title);
-
-            tip._description = new Label(description);
-            tip._description.AddToClassList("md3-tooltip__description");
-            tip._description.pickingMode = PickingMode.Ignore;
-            tip.Add(tip._description);
-
-            if (actionLabel != null)
-            {
-                tip._actionLabel = new Label(actionLabel);
-                tip._actionLabel.AddToClassList("md3-tooltip__action-label");
-                tip._actionLabel.RegisterCallback<ClickEvent>(e =>
-                {
-                    onAction?.Invoke();
-                    tip.Hide();
-                });
-                tip.Add(tip._actionLabel);
-            }
-
+            var tip = new MD3Tooltip(true) { _onAction = onAction };
+            tip.Configure(true, null, title, description, actionLabel);
             return tip;
+        }
+
+        void Configure(bool rich, string text, string title, string description, string actionLabel)
+        {
+            _isRich = rich;
+            EnableInClassList("md3-tooltip--rich", rich);
+            ConfigureLabel(ref _text, "md3-tooltip__text", text, !rich);
+            ConfigureLabel(ref _title, "md3-tooltip__title", title, rich);
+            ConfigureLabel(ref _description, "md3-tooltip__description", description, rich);
+            bool createAction = _actionLabel == null;
+            ConfigureLabel(ref _actionLabel, "md3-tooltip__action-label", actionLabel, rich && actionLabel != null);
+            if (createAction)
+            {
+                _actionLabel.pickingMode = PickingMode.Position;
+                _actionLabel.RegisterCallback<ClickEvent>(_ => { _onAction?.Invoke(); actionClicked?.Invoke(); Hide(); });
+            }
+            ApplyColors();
+        }
+
+        void ConfigureLabel(ref Label label, string className, string text, bool visible)
+        {
+            if (label == null)
+            {
+                label = new Label();
+                label.AddToClassList(className);
+                label.pickingMode = PickingMode.Ignore;
+                hierarchy.Add(label);
+            }
+            label.text = text;
+            label.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
         }
 
         public void ShowAt(VisualElement anchor)
         {
+            style.display = DisplayStyle.Flex;
             // Find the themed root (element with md3-dark/md3-light class)
             var themedRoot = MD3Overlay.FindThemedRoot(anchor);
             if (themedRoot == null) themedRoot = anchor.parent ?? anchor;

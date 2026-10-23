@@ -7,8 +7,24 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Tab : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Tab, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Tab, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Tab>
+        {
+            readonly UxmlStringAttributeDescription _text = new UxmlStringAttributeDescription { name = "text", defaultValue = "Tab" };
+            readonly UxmlBoolAttributeDescription _selected = new UxmlBoolAttributeDescription { name = "selected", defaultValue = false };
+
+            public override MD3Tab CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Tab(_text.GetValueFromBag(bag, cc), _selected.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Tab)element;
+                el.Text = _text.GetValueFromBag(bag, cc);
+                el._selected = _selected.GetValueFromBag(bag, cc);
+                el.ApplyColors();
+            }
+        }
 
         public event Action<bool> changed;
 
@@ -103,8 +119,23 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3TabBar : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3TabBar, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3TabBar, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3TabBar>
+        {
+            readonly UxmlStringAttributeDescription _labels = new UxmlStringAttributeDescription { name = "labels", defaultValue = "Tab 1|Tab 2" };
+            readonly UxmlIntAttributeDescription _selected = new UxmlIntAttributeDescription { name = "selected-index", defaultValue = 0 };
+
+            public override MD3TabBar CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3TabBar(MD3Uxml.ParseList(_labels.GetValueFromBag(bag, cc)), _selected.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3TabBar)element;
+                el.SetUxmlLabels(MD3Uxml.ParseList(_labels.GetValueFromBag(bag, cc)), _selected.GetValueFromBag(bag, cc));
+                el.EnableUxmlChildren();
+            }
+        }
 
         public event Action<int> changed;
 
@@ -160,6 +191,79 @@ namespace AjisaiFlow.MD3SDK.Editor
 
             RegisterCallback<AttachToPanelEvent>(OnAttach);
             RegisterCallback<GeometryChangedEvent>(OnGeometryChanged);
+        }
+
+        bool _uxmlChildrenEnabled;
+        bool _uxmlHasAuthoredChildren;
+        readonly Dictionary<MD3Tab, Action<bool>> _uxmlChildHandlers = new Dictionary<MD3Tab, Action<bool>>();
+
+        void SetUxmlLabels(string[] labels, int selectedIndex)
+        {
+            _selectedIndex = selectedIndex;
+            if (!_uxmlHasAuthoredChildren)
+            {
+                bool same = labels.Length == _tabs.Count;
+                for (int i = 0; same && i < labels.Length; i++) same = labels[i] == _tabs[i].Text;
+                if (!same)
+                {
+                    foreach (var tab in _tabs) tab.RemoveFromHierarchy();
+                    _tabs.Clear();
+                    for (int i = 0; i < labels.Length; i++)
+                    {
+                        var tab = new MD3Tab(labels[i], i == selectedIndex);
+                        tab.style.flexGrow = 1;
+                        int index = i;
+                        tab.changed += selected => { if (selected) SelectedIndex = index; };
+                        _tabs.Add(tab);
+                        Add(tab);
+                    }
+                    _indicator.BringToFront();
+                }
+            }
+            UpdateSelection(++_selectionVersion);
+        }
+
+        void EnableUxmlChildren()
+        {
+            if (_uxmlChildrenEnabled) return;
+            _uxmlChildrenEnabled = true;
+            RegisterCallback<AttachToPanelEvent>(_ => AdoptUxmlChildren());
+            RegisterCallback<GeometryChangedEvent>(_ => AdoptUxmlChildren());
+            schedule.Execute(AdoptUxmlChildren);
+        }
+
+        internal void AdoptUxmlChildren()
+        {
+            var children = new List<MD3Tab>();
+            foreach (var child in Children())
+                if (child is MD3Tab tab) children.Add(tab);
+            bool hasNew = children.Exists(tab => !_tabs.Contains(tab));
+            if (!_uxmlHasAuthoredChildren && !hasNew) return;
+            if (!_uxmlHasAuthoredChildren)
+            {
+                foreach (var generated in _tabs) generated.RemoveFromHierarchy();
+                children.RemoveAll(tab => _tabs.Contains(tab));
+                _uxmlHasAuthoredChildren = true;
+            }
+            bool same = children.Count == _tabs.Count;
+            for (int i = 0; same && i < children.Count; i++) same = children[i] == _tabs[i];
+            if (same) return;
+            foreach (var entry in _uxmlChildHandlers) entry.Key.changed -= entry.Value;
+            _uxmlChildHandlers.Clear();
+            _tabs.Clear();
+            _tabs.AddRange(children);
+            foreach (var tab in _tabs)
+            {
+                tab.style.flexGrow = 1;
+                Action<bool> handler = selected =>
+                {
+                    if (selected) SelectedIndex = _tabs.IndexOf(tab);
+                };
+                _uxmlChildHandlers.Add(tab, handler);
+                tab.changed += handler;
+            }
+            _indicator.BringToFront();
+            UpdateSelection(++_selectionVersion);
         }
 
         public void RefreshTheme()

@@ -10,8 +10,28 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Thumbnail : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Thumbnail, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Thumbnail, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Thumbnail>
+        {
+            readonly UxmlStringAttributeDescription _texture = new UxmlStringAttributeDescription { name = "texture", defaultValue = null };
+            readonly UxmlFloatAttributeDescription _size = new UxmlFloatAttributeDescription { name = "size", defaultValue = 64f };
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = null };
+
+            public override MD3Thumbnail CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Thumbnail(MD3Uxml.LoadAsset<Texture2D>(_texture.GetValueFromBag(bag, cc)), _size.GetValueFromBag(bag, cc), _label.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Thumbnail)ve;
+                el.Texture = MD3Uxml.LoadAsset<Texture2D>(_texture.GetValueFromBag(bag, cc));
+                el.LabelText = _label.GetValueFromBag(bag, cc);
+                float size = _size.GetValueFromBag(bag, cc);
+                el.style.width = size;
+                el.style.height = size;
+                el._overlay.style.height = size * 0.4f;
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action clicked;
 

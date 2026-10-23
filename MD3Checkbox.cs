@@ -6,14 +6,33 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Checkbox : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Checkbox, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Checkbox, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Checkbox>
+        {
+            readonly UxmlBoolAttributeDescription _value = new UxmlBoolAttributeDescription { name = "value", defaultValue = false };
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = null };
+            readonly UxmlBoolAttributeDescription _disabled = new UxmlBoolAttributeDescription { name = "is-disabled", defaultValue = false };
+
+            public override MD3Checkbox CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Checkbox(_value.GetValueFromBag(bag, cc), _label.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Checkbox)element;
+                el.SetUxmlLabel(_label.GetValueFromBag(bag, cc));
+                el._value = _value.GetValueFromBag(bag, cc);
+                el.UpdateVisual(false);
+                el.IsDisabled = _disabled.GetValueFromBag(bag, cc);
+                MD3Uxml.ApplyLayout(el, bag, cc);
+            }
+        }
 
         public event Action<bool> changed;
 
         readonly VisualElement _box;
         readonly Label _check;
-        readonly Label _label;
+        Label _label;
         MD3Theme _theme;
         bool _hovered;
         bool _pressed;
@@ -94,6 +113,36 @@ namespace AjisaiFlow.MD3SDK.Editor
             RegisterCallback<MouseDownEvent>(_ => { _pressed = true; ApplyColors(); });
             RegisterCallback<MouseUpEvent>(_ => { _pressed = false; ApplyColors(); });
             RegisterCallback<ClickEvent>(OnClick);
+        }
+
+        void SetUxmlLabel(string text)
+        {
+            if (_label == null && text != null)
+            {
+                _label = new Label();
+                _label.AddToClassList("md3-checkbox__label");
+                _label.pickingMode = PickingMode.Ignore;
+                Add(_label);
+            }
+            if (_label != null)
+            {
+                _label.text = text;
+                _label.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            if (text != null)
+            {
+                style.width = StyleKeyword.Auto;
+                style.height = StyleKeyword.Auto;
+                style.flexDirection = FlexDirection.Row;
+                style.alignItems = Align.Center;
+            }
+            else
+            {
+                style.width = StyleKeyword.Null;
+                style.height = StyleKeyword.Null;
+                style.flexDirection = StyleKeyword.Null;
+                style.alignItems = StyleKeyword.Null;
+            }
         }
 
         public void RefreshTheme()

@@ -9,8 +9,21 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Toolbar : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Toolbar, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Toolbar, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Toolbar>
+        {
+
+            public override MD3Toolbar CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                return new MD3Toolbar();
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3Toolbar)ve;
+                base.Init(ve, bag, cc);
+            }
+        }
 
         MD3Theme _theme;
 

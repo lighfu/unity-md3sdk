@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Text;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -10,8 +12,19 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Table : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Table, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Table, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Table>
+        {
+            public override MD3Table CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = new MD3Table();
+                return element;
+            }
+        }
+
+        readonly VisualElement _declarations;
+        string _declarationSignature;
+        public override VisualElement contentContainer => _declarations ?? this;
 
         protected readonly List<ColumnDef> _columns = new List<ColumnDef>();
         protected readonly VisualElement _header;
@@ -39,14 +52,66 @@ namespace AjisaiFlow.MD3SDK.Editor
             _header.style.alignItems = Align.Center;
             _header.style.paddingLeft = MD3Spacing.L;
             _header.style.paddingRight = MD3Spacing.L;
-            Add(_header);
+            hierarchy.Add(_header);
 
             _body = new ScrollView(ScrollViewMode.Vertical);
             _body.AddToClassList("md3-table__body");
             _body.style.flexGrow = 1;
-            Add(_body);
+            hierarchy.Add(_body);
 
-            RegisterCallback<AttachToPanelEvent>(_ => RefreshTheme());
+            _declarations = new VisualElement();
+            _declarations.style.display = DisplayStyle.None;
+            hierarchy.Add(_declarations);
+            RegisterCallback<AttachToPanelEvent>(_ => { SynchronizeDeclarations(); RefreshTheme(); });
+            RegisterCallback<GeometryChangedEvent>(_ => SynchronizeDeclarations());
+        }
+
+        // Declarative definitions remain in a hidden slot, so reattaching a table
+        // cannot duplicate columns or rows and UI Builder can edit their attributes.
+        internal void SynchronizeDeclarations()
+        {
+            var columns = new List<MD3TableColumn>();
+            var rows = new List<MD3TableRow>();
+            var signature = new StringBuilder();
+            foreach (var child in _declarations.Children())
+            {
+                if (child is MD3TableColumn column)
+                {
+                    columns.Add(column);
+                    signature.Append("c:").Append(column.Title).Append('|').Append(column.Width)
+                        .Append('|').Append(column.Align).Append('|').Append(column.Sortable).Append(';');
+                }
+                else if (child is MD3TableRow row)
+                {
+                    rows.Add(row);
+                    signature.Append("r:").Append(row.GetHashCode()).Append(':').Append(row.Cells).Append(';');
+                }
+            }
+            if (columns.Count == 0 && rows.Count == 0 && _declarationSignature == null) return;
+            var next = signature.ToString();
+            if (_declarationSignature == next) return;
+            _declarationSignature = next;
+            ResetDeclaredData();
+            foreach (var column in columns) AddDeclaredColumn(column);
+            foreach (var row in rows) AddDeclaredRow(row);
+            RefreshTheme();
+        }
+
+        protected virtual void ResetDeclaredData()
+        {
+            _columns.Clear();
+            ClearRows();
+            RebuildHeader();
+        }
+
+        protected virtual void AddDeclaredColumn(MD3TableColumn column)
+            => AddColumn(column.Title, column.Width, column.Align);
+
+        protected virtual void AddDeclaredRow(MD3TableRow row)
+        {
+            var elements = row.GetCellElements();
+            if (elements.Length > 0) AddRow(elements);
+            else AddRow(MD3Uxml.ParseList(row.Cells));
         }
 
         public MD3Table AddColumn(string name, float width = 0f, TextAnchor align = TextAnchor.MiddleLeft)
@@ -205,4 +270,82 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         protected MD3Theme ResolveTheme() => MD3Theme.Resolve(this);
     }
+
+    /// <summary>Declarative table column. Use title for the header and name for queries.</summary>
+    public class MD3TableColumn : VisualElement
+    {
+        public new class UxmlFactory : MD3UxmlFactory<MD3TableColumn, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3TableColumn>
+        {
+            readonly UxmlStringAttributeDescription _title = new UxmlStringAttributeDescription { name = "title", defaultValue = "" };
+            readonly UxmlFloatAttributeDescription _width = new UxmlFloatAttributeDescription { name = "column-width", defaultValue = 0f };
+            readonly UxmlEnumAttributeDescription<TextAnchor> _align = new UxmlEnumAttributeDescription<TextAnchor> { name = "align", defaultValue = TextAnchor.MiddleLeft };
+            readonly UxmlBoolAttributeDescription _sortable = new UxmlBoolAttributeDescription { name = "sortable", defaultValue = false };
+            public override MD3TableColumn CreateElement(IUxmlAttributes bag, CreationContext cc) => new MD3TableColumn();
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3TableColumn)ve;
+                element.Title = _title.GetValueFromBag(bag, cc);
+                element.Width = _width.GetValueFromBag(bag, cc);
+                element.Align = _align.GetValueFromBag(bag, cc);
+                element.Sortable = _sortable.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+                element.RefreshParent();
+            }
+        }
+        public string Title { get; set; } = "";
+        public float Width { get; set; }
+        public TextAnchor Align { get; set; } = TextAnchor.MiddleLeft;
+        public bool Sortable { get; set; }
+        public MD3TableColumn()
+        {
+            style.display = DisplayStyle.None;
+            RegisterCallback<AttachToPanelEvent>(_ => RefreshParent());
+        }
+        void RefreshParent()
+        {
+            for (var owner = parent; owner != null; owner = owner.parent)
+                if (owner is MD3Table table) { table.SynchronizeDeclarations(); break; }
+        }
+    }
+
+    /// <summary>Declarative row with pipe-separated cells or nested custom cell elements.</summary>
+    public class MD3TableRow : VisualElement
+    {
+        public new class UxmlFactory : MD3UxmlFactory<MD3TableRow, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3TableRow>
+        {
+            readonly UxmlStringAttributeDescription _cells = new UxmlStringAttributeDescription { name = "cells", defaultValue = "" };
+            public override MD3TableRow CreateElement(IUxmlAttributes bag, CreationContext cc) => new MD3TableRow();
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3TableRow)ve;
+                element.Cells = _cells.GetValueFromBag(bag, cc);
+                base.Init(ve, bag, cc);
+                element.RefreshParent();
+            }
+        }
+        public string Cells { get; set; } = "";
+        VisualElement[] _customCells;
+        public MD3TableRow()
+        {
+            style.display = DisplayStyle.None;
+            RegisterCallback<AttachToPanelEvent>(_ => RefreshParent());
+        }
+        internal VisualElement[] GetCellElements()
+        {
+            if (_customCells == null)
+            {
+                var children = new List<VisualElement>(Children());
+                if (children.Count > 0) _customCells = children.ToArray();
+            }
+            return _customCells ?? Array.Empty<VisualElement>();
+        }
+        void RefreshParent()
+        {
+            for (var owner = parent; owner != null; owner = owner.parent)
+                if (owner is MD3Table table) { table.SynchronizeDeclarations(); break; }
+        }
+    }
+
 }

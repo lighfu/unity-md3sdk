@@ -34,17 +34,56 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3ShapedAvatar : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3ShapedAvatar, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3ShapedAvatar, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3ShapedAvatar>
+        {
+            readonly UxmlEnumAttributeDescription<MD3Shape> _shape = new UxmlEnumAttributeDescription<MD3Shape> { name = "shape", defaultValue = MD3Shape.Circle };
+            readonly UxmlFloatAttributeDescription _size = new UxmlFloatAttributeDescription { name = "size", defaultValue = 80f };
+            readonly UxmlFloatAttributeDescription _rotationSpeed = new UxmlFloatAttributeDescription { name = "rotation-speed", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _rotationOffset = new UxmlFloatAttributeDescription { name = "rotation-offset", defaultValue = 0f };
+            readonly UxmlStringAttributeDescription _texture = new UxmlStringAttributeDescription { name = "texture" };
+            readonly UxmlIntAttributeDescription _vertexCount = new UxmlIntAttributeDescription { name = "vertex-count", defaultValue = 6 };
+            readonly UxmlFloatAttributeDescription _innerRatio = new UxmlFloatAttributeDescription { name = "inner-ratio", defaultValue = 1f };
+            readonly UxmlFloatAttributeDescription _roundness = new UxmlFloatAttributeDescription { name = "roundness", defaultValue = 0f };
+
+            public override MD3ShapedAvatar CreateElement(IUxmlAttributes bag, CreationContext cc) => new MD3ShapedAvatar();
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3ShapedAvatar)ve;
+                var shape = _shape.GetValueFromBag(bag, cc);
+                var parameters = GetDefaultParams(shape);
+                if (MD3Uxml.TryGetAttribute(bag, cc, "vertex-count", out _)) parameters.VertexCount = Mathf.Max(3, _vertexCount.GetValueFromBag(bag, cc));
+                if (MD3Uxml.TryGetAttribute(bag, cc, "inner-ratio", out _)) parameters.InnerRatio = _innerRatio.GetValueFromBag(bag, cc);
+                if (MD3Uxml.TryGetAttribute(bag, cc, "roundness", out _)) parameters.Roundness = _roundness.GetValueFromBag(bag, cc);
+                el._morphHandle?.Cancel();
+                el._morphT = 1f;
+                el._morphFrom = null;
+                el._morphTo = null;
+                el._shapeVertices = Resample(GenerateShapeVertices(shape, parameters), MorphSampleCount);
+                el._size = _size.GetValueFromBag(bag, cc);
+                el._rotationSpeed = _rotationSpeed.GetValueFromBag(bag, cc);
+                el._rotationOffset = _rotationOffset.GetValueFromBag(bag, cc);
+                el.style.width = el._size;
+                el.style.height = el._size;
+                el.SetTexture(MD3Uxml.LoadAsset<Texture2D>(_texture.GetValueFromBag(bag, cc)));
+                if (el.panel != null)
+                {
+                    MD3AnimLoop.Unregister(el);
+                    if (el._rotationSpeed != 0f) MD3AnimLoop.Register(el);
+                }
+                base.Init(ve, bag, cc);
+            }
+        }
 
         const int MorphSampleCount = 128;
 
         MD3Theme _theme;
         double _startTime;
 
-        readonly float _size;
-        readonly float _rotationSpeed;
-        readonly float _rotationOffset;
+        float _size;
+        float _rotationSpeed;
+        float _rotationOffset;
 
         Texture2D _texture;
         Vector2[] _shapeVertices;

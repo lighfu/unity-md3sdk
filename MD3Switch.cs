@@ -7,8 +7,22 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Switch : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Switch, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Switch, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Switch>
+        {
+            readonly UxmlBoolAttributeDescription _value = new UxmlBoolAttributeDescription { name = "value", defaultValue = false };
+
+            public override MD3Switch CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Switch(_value.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Switch)element;
+                el._value = _value.GetValueFromBag(bag, cc);
+                el.UpdateVisual(false);
+            }
+        }
 
         public event Action<bool> changed;
 

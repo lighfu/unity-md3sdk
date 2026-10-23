@@ -6,12 +6,28 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Spinner : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Spinner, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Spinner, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Spinner>
+        {
+            readonly UxmlFloatAttributeDescription _size = new UxmlFloatAttributeDescription { name = "size", defaultValue = 24f };
+
+            public override MD3Spinner CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Spinner(_size.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var el = (MD3Spinner)ve;
+                el._size = _size.GetValueFromBag(bag, cc);
+                el.style.width = el._size;
+                el.style.height = el._size;
+                el.MarkDirtyRepaint();
+                base.Init(ve, bag, cc);
+            }
+        }
 
         MD3Theme _theme;
         double _startTime;
-        readonly float _size;
+        float _size;
 
         public MD3Spinner() : this(24f) { }
 

@@ -9,12 +9,34 @@ namespace AjisaiFlow.MD3SDK.Editor
     /// </summary>
     public class MD3Stack : VisualElement
     {
-        public new class UxmlFactory : UxmlFactory<MD3Stack, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Stack, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Stack>
+        {
+            public override MD3Stack CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Stack { _declarative = true };
+        }
+
+        bool _declarative;
 
         public MD3Stack()
         {
             AddToClassList("md3-stack");
+            RegisterCallback<AttachToPanelEvent>(evt =>
+            {
+                if (evt.target == this && _declarative) ApplyDeclarativeOverlays();
+            });
+            RegisterCallback<GeometryChangedEvent>(_ =>
+            {
+                if (_declarative) ApplyDeclarativeOverlays();
+            });
+        }
+
+        void ApplyDeclarativeOverlays()
+        {
+            // UXML inline rules are stylesheet rules, not values exposed by child.style.
+            // A default USS class allows both inline UXML and later custom USS to win.
+            for (int i = 0; i < childCount; i++)
+                ElementAt(i).EnableInClassList("md3-stack__overlay", i > 0);
         }
 
         public override VisualElement contentContainer => this;

@@ -6,8 +6,28 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3TopAppBar : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3TopAppBar, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3TopAppBar, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3TopAppBar>
+        {
+            readonly UxmlStringAttributeDescription _title = new UxmlStringAttributeDescription { name = "title", defaultValue = "Title" };
+            readonly UxmlStringAttributeDescription _navIcon = new UxmlStringAttributeDescription { name = "nav-icon", defaultValue = null };
+
+            public override MD3TopAppBar CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var title = _title.GetValueFromBag(bag, cc);
+                var navIcon = _navIcon.GetValueFromBag(bag, cc);
+                var element = new MD3TopAppBar(title, MD3Uxml.ResolveIcon(navIcon));
+                return element;
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3TopAppBar)ve;
+                element.Title = _title.GetValueFromBag(bag, cc);
+                element._navIcon.text = MD3Uxml.ResolveIcon(_navIcon.GetValueFromBag(bag, cc)) ?? MD3Icon.ArrowBack;
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action navigationClicked;
 
@@ -23,6 +43,8 @@ namespace AjisaiFlow.MD3SDK.Editor
             get => _title.text;
             set => _title.text = value;
         }
+
+        public override VisualElement contentContainer => _actions ?? this;
 
         public VisualElement Actions => _actions;
 
@@ -46,16 +68,16 @@ namespace AjisaiFlow.MD3SDK.Editor
             _nav.RegisterCallback<MouseDownEvent>(e =>
                 MD3Ripple.Spawn(_nav, e, _theme != null ? _theme.OnSurface : Color.white));
             _nav.RegisterCallback<ClickEvent>(e => navigationClicked?.Invoke());
-            Add(_nav);
+            hierarchy.Add(_nav);
 
             _title = new Label(title);
             _title.AddToClassList("md3-top-app-bar__title");
             _title.pickingMode = PickingMode.Ignore;
-            Add(_title);
+            hierarchy.Add(_title);
 
             _actions = new VisualElement();
             _actions.AddToClassList("md3-top-app-bar__actions");
-            Add(_actions);
+            hierarchy.Add(_actions);
 
             RegisterCallback<AttachToPanelEvent>(OnAttach);
         }

@@ -6,10 +6,41 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Dialog : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Dialog, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Dialog, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Dialog>
+        {
+            readonly UxmlStringAttributeDescription _title = new UxmlStringAttributeDescription { name = "title", defaultValue = "Dialog" };
+            readonly UxmlStringAttributeDescription _message = new UxmlStringAttributeDescription { name = "message", defaultValue = "Message" };
+            readonly UxmlStringAttributeDescription _confirmLabel = new UxmlStringAttributeDescription { name = "confirm-label", defaultValue = "OK" };
+            readonly UxmlStringAttributeDescription _dismissLabel = new UxmlStringAttributeDescription { name = "dismiss-label", defaultValue = null };
+            readonly UxmlBoolAttributeDescription _open = new UxmlBoolAttributeDescription { name = "open", defaultValue = false };
+
+            public override MD3Dialog CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var title = _title.GetValueFromBag(bag, cc);
+                var message = _message.GetValueFromBag(bag, cc);
+                var confirmLabel = _confirmLabel.GetValueFromBag(bag, cc);
+                var dismissLabel = _dismissLabel.GetValueFromBag(bag, cc);
+                var open = _open.GetValueFromBag(bag, cc);
+                var element = new MD3Dialog(title, message, confirmLabel, dismissLabel);
+                return element;
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3Dialog)ve;
+                element._title.text = _title.GetValueFromBag(bag, cc);
+                element._message.text = _message.GetValueFromBag(bag, cc);
+                element._confirmBtn.Text = _confirmLabel.GetValueFromBag(bag, cc);
+                element.SetDismissLabel(_dismissLabel.GetValueFromBag(bag, cc));
+                element.style.display = _open.GetValueFromBag(bag, cc) ? DisplayStyle.Flex : DisplayStyle.None;
+                base.Init(ve, bag, cc);
+            }
+        }
 
         public event Action dismissed;
+        public event Action confirmed;
+        public event Action cancelled;
 
         readonly VisualElement _scrim;
         readonly VisualElement _card;
@@ -18,12 +49,14 @@ namespace AjisaiFlow.MD3SDK.Editor
         readonly VisualElement _content;
         readonly VisualElement _actions;
         readonly MD3Button _confirmBtn;
-        readonly MD3Button _dismissBtn;
+        MD3Button _dismissBtn;
         readonly Action _onConfirm;
         readonly Action _onDismiss;
         MD3Theme _theme;
         MD3AnimationHandle _animHandle;
         VisualElement _shadowAmbient, _shadowKey;
+
+        public override VisualElement contentContainer => _content ?? this;
 
         public VisualElement Content => _content;
 
@@ -43,7 +76,7 @@ namespace AjisaiFlow.MD3SDK.Editor
                 if (e.target == _scrim)
                     Dismiss();
             });
-            Add(_scrim);
+            hierarchy.Add(_scrim);
 
             // Card
             _card = new VisualElement();
@@ -74,6 +107,7 @@ namespace AjisaiFlow.MD3SDK.Editor
                 _dismissBtn.clicked += () =>
                 {
                     _onDismiss?.Invoke();
+                    cancelled?.Invoke();
                     Dismiss();
                 };
                 _dismissBtn.style.marginRight = 8;
@@ -84,6 +118,7 @@ namespace AjisaiFlow.MD3SDK.Editor
             _confirmBtn.clicked += () =>
             {
                 _onConfirm?.Invoke();
+                confirmed?.Invoke();
                 Dismiss();
             };
             _actions.Add(_confirmBtn);
@@ -102,6 +137,20 @@ namespace AjisaiFlow.MD3SDK.Editor
             RegisterCallback<AttachToPanelEvent>(OnAttach);
         }
 
+        void SetDismissLabel(string text)
+        {
+            if (_dismissBtn == null && text != null)
+            {
+                _dismissBtn = new MD3Button(text, MD3ButtonStyle.Text);
+                _dismissBtn.style.marginRight = 8;
+                _dismissBtn.clicked += () => { _onDismiss?.Invoke(); cancelled?.Invoke(); Dismiss(); };
+                _actions.Insert(0, _dismissBtn);
+            }
+            if (_dismissBtn == null) return;
+            _dismissBtn.Text = text;
+            _dismissBtn.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
+        }
+
         public void RefreshTheme()
         {
             _theme = ResolveTheme();
@@ -112,6 +161,7 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         public void Show(VisualElement parent)
         {
+            style.display = DisplayStyle.Flex;
             parent.Add(this);
 
             // Animate scrim

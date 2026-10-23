@@ -6,14 +6,31 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Radio : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Radio, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Radio, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Radio>
+        {
+            readonly UxmlBoolAttributeDescription _selected = new UxmlBoolAttributeDescription { name = "selected", defaultValue = false };
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = null };
+
+            public override MD3Radio CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Radio(_selected.GetValueFromBag(bag, cc), _label.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Radio)element;
+                el.SetUxmlLabel(_label.GetValueFromBag(bag, cc));
+                el._selected = _selected.GetValueFromBag(bag, cc);
+                el.UpdateVisual();
+                MD3Uxml.ApplyLayout(el, bag, cc);
+            }
+        }
 
         public event Action<bool> changed;
 
         readonly VisualElement _ring;
         readonly VisualElement _dot;
-        readonly Label _label;
+        Label _label;
         MD3Theme _theme;
         bool _hovered;
         bool _pressed;
@@ -70,6 +87,36 @@ namespace AjisaiFlow.MD3SDK.Editor
             RegisterCallback<MouseDownEvent>(_ => { _pressed = true; ApplyColors(); });
             RegisterCallback<MouseUpEvent>(_ => { _pressed = false; ApplyColors(); });
             RegisterCallback<ClickEvent>(OnClick);
+        }
+
+        void SetUxmlLabel(string text)
+        {
+            if (_label == null && text != null)
+            {
+                _label = new Label();
+                _label.AddToClassList("md3-radio__label");
+                _label.pickingMode = PickingMode.Ignore;
+                Add(_label);
+            }
+            if (_label != null)
+            {
+                _label.text = text;
+                _label.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
+            }
+            if (text != null)
+            {
+                style.width = StyleKeyword.Auto;
+                style.height = StyleKeyword.Auto;
+                style.flexDirection = FlexDirection.Row;
+                style.alignItems = Align.Center;
+            }
+            else
+            {
+                style.width = StyleKeyword.Null;
+                style.height = StyleKeyword.Null;
+                style.flexDirection = StyleKeyword.Null;
+                style.alignItems = StyleKeyword.Null;
+            }
         }
 
         public void RefreshTheme()

@@ -6,11 +6,34 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Snackbar : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Snackbar, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Snackbar, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Snackbar>
+        {
+            readonly UxmlStringAttributeDescription _message = new UxmlStringAttributeDescription { name = "message", defaultValue = "Message" };
+            readonly UxmlStringAttributeDescription _actionLabel = new UxmlStringAttributeDescription { name = "action-label", defaultValue = null };
+            readonly UxmlBoolAttributeDescription _open = new UxmlBoolAttributeDescription { name = "open", defaultValue = false };
 
+            public override MD3Snackbar CreateElement(IUxmlAttributes bag, CreationContext cc)
+            {
+                var message = _message.GetValueFromBag(bag, cc);
+                var actionLabel = _actionLabel.GetValueFromBag(bag, cc);
+                var open = _open.GetValueFromBag(bag, cc);
+                return new MD3Snackbar(message, actionLabel);
+            }
+
+            public override void Init(VisualElement ve, IUxmlAttributes bag, CreationContext cc)
+            {
+                var element = (MD3Snackbar)ve;
+                element._message.text = _message.GetValueFromBag(bag, cc);
+                element.SetActionLabel(_actionLabel.GetValueFromBag(bag, cc));
+                element.style.display = _open.GetValueFromBag(bag, cc) ? DisplayStyle.Flex : DisplayStyle.None;
+                base.Init(ve, bag, cc);
+            }
+        }
+
+        public event Action actionClicked;
         readonly Label _message;
-        readonly Label _action;
+        Label _action;
         readonly Action _onAction;
         MD3Theme _theme;
         IVisualElementScheduledItem _autoDismiss;
@@ -37,6 +60,7 @@ namespace AjisaiFlow.MD3SDK.Editor
                 _action.RegisterCallback<ClickEvent>(e =>
                 {
                     _onAction?.Invoke();
+                    actionClicked?.Invoke();
                     Dismiss();
                 });
                 _action.RegisterCallback<MouseEnterEvent>(e => { _actionHovered = true; ApplyColors(); });
@@ -45,6 +69,22 @@ namespace AjisaiFlow.MD3SDK.Editor
             }
 
             RegisterCallback<AttachToPanelEvent>(OnAttach);
+        }
+
+        void SetActionLabel(string text)
+        {
+            if (_action == null && text != null)
+            {
+                _action = new Label();
+                _action.AddToClassList("md3-snackbar__action");
+                _action.RegisterCallback<ClickEvent>(_ => { _onAction?.Invoke(); actionClicked?.Invoke(); Dismiss(); });
+                _action.RegisterCallback<MouseEnterEvent>(_ => { _actionHovered = true; ApplyColors(); });
+                _action.RegisterCallback<MouseLeaveEvent>(_ => { _actionHovered = false; ApplyColors(); });
+                hierarchy.Add(_action);
+            }
+            if (_action == null) return;
+            _action.text = text;
+            _action.style.display = text == null ? DisplayStyle.None : DisplayStyle.Flex;
         }
 
         public void RefreshTheme()
@@ -57,6 +97,7 @@ namespace AjisaiFlow.MD3SDK.Editor
 
         public void Show(VisualElement parent)
         {
+            style.display = DisplayStyle.Flex;
             parent.Add(this);
             (_shadowAmbient, _shadowKey) = MD3Elevation.AddSiblingShadow(parent, this, 4f, 2);
             ApplyColors();

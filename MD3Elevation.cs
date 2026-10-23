@@ -22,8 +22,8 @@ namespace AjisaiFlow.MD3SDK.Editor
             var ambient = CreateBlurGroup(radius, ambSpread, ambOffY, true);
             var key = CreateBlurGroup(radius, keySpread, keyOffY, true);
 
-            target.Insert(0, ambient);
-            target.Insert(1, key);
+            target.hierarchy.Insert(0, ambient);
+            target.hierarchy.Insert(1, key);
 
             return (ambient, key);
         }
@@ -42,10 +42,10 @@ namespace AjisaiFlow.MD3SDK.Editor
             var ambient = CreateBlurGroup(radius, ambSpread, ambOffY, false);
             var key = CreateBlurGroup(radius, keySpread, keyOffY, false);
 
-            int idx = parent.IndexOf(target);
-            if (idx < 0) idx = parent.childCount;
-            parent.Insert(idx, key);
-            parent.Insert(idx, ambient);
+            int idx = parent.hierarchy.IndexOf(target);
+            if (idx < 0) idx = parent.hierarchy.childCount;
+            parent.hierarchy.Insert(idx, key);
+            parent.hierarchy.Insert(idx, ambient);
 
             // Sync shadow position with target geometry
             Rect lastRect = Rect.zero;

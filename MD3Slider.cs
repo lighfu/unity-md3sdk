@@ -7,8 +7,24 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Slider : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Slider, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Slider, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Slider>
+        {
+            readonly UxmlFloatAttributeDescription _value = new UxmlFloatAttributeDescription { name = "value", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _min = new UxmlFloatAttributeDescription { name = "min", defaultValue = 0f };
+            readonly UxmlFloatAttributeDescription _max = new UxmlFloatAttributeDescription { name = "max", defaultValue = 1f };
+            readonly UxmlFloatAttributeDescription _step = new UxmlFloatAttributeDescription { name = "step", defaultValue = 0f };
+
+            public override MD3Slider CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Slider(_value.GetValueFromBag(bag, cc), _min.GetValueFromBag(bag, cc), _max.GetValueFromBag(bag, cc), _step.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Slider)element;
+                el.ConfigureUxml(_value.GetValueFromBag(bag, cc), _min.GetValueFromBag(bag, cc), _max.GetValueFromBag(bag, cc), _step.GetValueFromBag(bag, cc));
+            }
+        }
 
         public event Action<float> changed;
 
@@ -23,10 +39,10 @@ namespace AjisaiFlow.MD3SDK.Editor
         bool _dragging;
         MD3AnimationHandle _popupAnim;
 
-        readonly float _min;
-        readonly float _max;
-        readonly float _step;
-        readonly string _format;
+        float _min;
+        float _max;
+        float _step;
+        string _format;
 
         public float Value
         {
@@ -107,6 +123,34 @@ namespace AjisaiFlow.MD3SDK.Editor
             {
                 if (e.oldRect.size != e.newRect.size) UpdateVisual();
             });
+        }
+
+        void ConfigureUxml(float value, float min, float max, float step)
+        {
+            bool rebuild = _min != min || _max != max || _step != step;
+            _min = min;
+            _max = Mathf.Max(min, max);
+            _step = Mathf.Max(0f, step);
+            _format = DetermineFormat(_step);
+            _value = SnapToStep(Mathf.Clamp(value, _min, _max));
+            if (rebuild)
+            {
+                foreach (var tick in _ticks) tick.RemoveFromHierarchy();
+                _ticks.Clear();
+                if (_step > 0f && _max > _min)
+                {
+                    int count = Mathf.RoundToInt((_max - _min) / _step) + 1;
+                    for (int i = 0; i < count; i++)
+                    {
+                        var tick = new VisualElement();
+                        tick.AddToClassList("md3-slider__tick");
+                        tick.pickingMode = PickingMode.Ignore;
+                        _ticks.Add(tick);
+                        Add(tick);
+                    }
+                }
+            }
+            UpdateVisual();
         }
 
         public void RefreshTheme()

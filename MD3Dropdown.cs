@@ -7,8 +7,23 @@ namespace AjisaiFlow.MD3SDK.Editor
 {
     public class MD3Dropdown : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3Dropdown, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3Dropdown, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3Dropdown>
+        {
+            readonly UxmlStringAttributeDescription _label = new UxmlStringAttributeDescription { name = "label", defaultValue = "Label" };
+            readonly UxmlStringAttributeDescription _options = new UxmlStringAttributeDescription { name = "options", defaultValue = "Option 1|Option 2" };
+            readonly UxmlIntAttributeDescription _selected = new UxmlIntAttributeDescription { name = "selected-index", defaultValue = 0 };
+
+            public override MD3Dropdown CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3Dropdown(_label.GetValueFromBag(bag, cc), MD3Uxml.ParseList(_options.GetValueFromBag(bag, cc)), _selected.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3Dropdown)element;
+                el.ConfigureUxml(_label.GetValueFromBag(bag, cc), MD3Uxml.ParseList(_options.GetValueFromBag(bag, cc)), _selected.GetValueFromBag(bag, cc));
+            }
+        }
 
         public event Action<int> changed;
 
@@ -17,8 +32,8 @@ namespace AjisaiFlow.MD3SDK.Editor
         readonly Label _valueEl;
         readonly Label _arrow;
         readonly VisualElement _menu;
-        readonly string[] _options;
-        readonly string _labelText;
+        string[] _options;
+        string _labelText;
         readonly List<MD3MenuItem> _menuItems = new List<MD3MenuItem>();
         MD3Theme _theme;
         bool _open;
@@ -151,6 +166,37 @@ namespace AjisaiFlow.MD3SDK.Editor
             });
 
             ApplyColors();
+        }
+
+        void ConfigureUxml(string label, string[] options, int selectedIndex)
+        {
+            bool same = _options.Length == options.Length;
+            for (int i = 0; same && i < options.Length; i++) same = _options[i] == options[i];
+            _labelText = label;
+            _labelEl.text = label;
+            _selectedIndex = selectedIndex;
+            if (!same)
+            {
+                if (_open) Close();
+                _options = options;
+                _menu.Clear();
+                _menuItems.Clear();
+                for (int i = 0; i < options.Length; i++)
+                {
+                    var item = new MD3MenuItem(options[i]);
+                    int index = i;
+                    item.clicked += () =>
+                    {
+                        _selectedIndex = index;
+                        _valueEl.text = _options[index];
+                        Close();
+                        changed?.Invoke(index);
+                    };
+                    _menuItems.Add(item);
+                    _menu.Add(item);
+                }
+            }
+            _valueEl.text = selectedIndex >= 0 && selectedIndex < options.Length ? options[selectedIndex] : "";
         }
 
         public void RefreshTheme()

@@ -9,14 +9,43 @@ namespace AjisaiFlow.MD3SDK.Editor
 
     public class MD3IconButton : VisualElement, IMD3Themeable
     {
-        public new class UxmlFactory : UxmlFactory<MD3IconButton, UxmlTraits> { }
-        public new class UxmlTraits : VisualElement.UxmlTraits { }
+        public new class UxmlFactory : MD3UxmlFactory<MD3IconButton, UxmlTraits> { }
+        public new class UxmlTraits : MD3UxmlTraits<MD3IconButton>
+        {
+            readonly UxmlStringAttributeDescription _icon = new UxmlStringAttributeDescription { name = "icon", defaultValue = MD3Icon.Star };
+            readonly UxmlEnumAttributeDescription<MD3IconButtonStyle> _variant = new UxmlEnumAttributeDescription<MD3IconButtonStyle> { name = "icon-button-style", defaultValue = MD3IconButtonStyle.Standard };
+            readonly UxmlEnumAttributeDescription<MD3IconButtonSize> _size = new UxmlEnumAttributeDescription<MD3IconButtonSize> { name = "size", defaultValue = MD3IconButtonSize.Medium };
+            readonly UxmlBoolAttributeDescription _disabled = new UxmlBoolAttributeDescription { name = "is-disabled", defaultValue = false };
+            readonly UxmlBoolAttributeDescription _selected = new UxmlBoolAttributeDescription { name = "selected", defaultValue = false };
+            readonly UxmlBoolAttributeDescription _toggle = new UxmlBoolAttributeDescription { name = "is-toggle", defaultValue = false };
+            readonly UxmlStringAttributeDescription _selectedIcon = new UxmlStringAttributeDescription { name = "selected-icon", defaultValue = MD3Icon.Star };
+            readonly UxmlStringAttributeDescription _unselectedIcon = new UxmlStringAttributeDescription { name = "unselected-icon", defaultValue = MD3Icon.Star };
+            readonly UxmlColorAttributeDescription _color = new UxmlColorAttributeDescription { name = "icon-color", defaultValue = Color.white };
+
+            public override MD3IconButton CreateElement(IUxmlAttributes bag, CreationContext cc)
+                => new MD3IconButton(MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc)), _variant.GetValueFromBag(bag, cc), _size.GetValueFromBag(bag, cc));
+
+            public override void Init(VisualElement element, IUxmlAttributes bag, CreationContext cc)
+            {
+                base.Init(element, bag, cc);
+                var el = (MD3IconButton)element;
+                el._style = _variant.GetValueFromBag(bag, cc);
+                el.EnableInClassList("md3-icon-button--outlined", el._style == MD3IconButtonStyle.Outlined);
+                el.EnableInClassList("md3-icon-button--small", _size.GetValueFromBag(bag, cc) == MD3IconButtonSize.Small);
+                el.EnableInClassList("md3-icon-button--large", _size.GetValueFromBag(bag, cc) == MD3IconButtonSize.Large);
+                el._isToggle = _toggle.GetValueFromBag(bag, cc);
+                if (el._isToggle) el.MakeToggle(MD3Uxml.ResolveIcon(_unselectedIcon.GetValueFromBag(bag, cc)), MD3Uxml.ResolveIcon(_selectedIcon.GetValueFromBag(bag, cc)), _selected.GetValueFromBag(bag, cc));
+                else { el._selected = _selected.GetValueFromBag(bag, cc); el.Icon = MD3Uxml.ResolveIcon(_icon.GetValueFromBag(bag, cc)); }
+                el.IconColorOverride = MD3Uxml.TryGetAttribute(bag, cc, "icon-color", out _) ? (Color?)_color.GetValueFromBag(bag, cc) : null;
+                el.IsDisabled = _disabled.GetValueFromBag(bag, cc);
+            }
+        }
 
         public event Action clicked;
         public event Action<bool> toggled;
 
         readonly Label _icon;
-        readonly MD3IconButtonStyle _style;
+        MD3IconButtonStyle _style;
         MD3Theme _theme;
         bool _hovered;
         bool _pressed;
